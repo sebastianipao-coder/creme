@@ -411,7 +411,7 @@ function vCreme() {
   let h = testa("Creme", "Anagrafica e ricette", `<button class="link" data-act="nuovaCrema" style="font-size:30px;line-height:1;margin-bottom:4px" aria-label="Nuova crema">+</button>`);
   if (!S.creme.length) return h + `<div class="list"><p class="empty">Aggiungi la prima crema con il <b>+</b> in alto.</p></div>`;
   return h + `<div class="list">` + S.creme.map(c => { const ni = ingredienti(c.id).length;
-    return `<button class="row" data-editcrema="${c.id}"><span class="t">${esc(c.nome)}${c.attiva ? "" : ` <span class="pill g">non attiva</span>`}<span class="s">dura ${c.giorni_scadenza} giorni · margine ${num(c.margine_pct)}%${Number(c.scorta_min) ? " · minimo " + num(c.scorta_min) : ""} · ${ni ? ni + " ingredienti" : "<span class=orange>senza ricetta</span>"}</span></span><span class="chev">›</span></button>`; }).join("") + `</div>
+    return `<button class="row" data-editcrema="${c.id}"><span class="t">${esc(c.nome)}${c.attiva ? "" : ` <span class="pill g">non attiva</span>`}<span class="s">dura ${c.giorni_scadenza} giorni · margine ${num(c.margine_pct)}%${Number(c.scorta_min) ? " · minimo " + num(c.scorta_min) : ""} · ${ni ? ni + (ni === 1 ? " ingrediente" : " ingredienti") : "<span class=orange>senza ricetta</span>"}</span></span><span class="chev">›</span></button>`; }).join("") + `</div>
     <p class="foot">Le creme non si cancellano: si disattivano, così lo storico resta.</p>`;
 }
 

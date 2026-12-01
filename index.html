@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Creme</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Creme">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--txt:#000;--sub:rgba(60,60,67,.6);--sep:rgba(60,60,67,.18);--blue:#007aff;--red:#ff3b30;--green:#34c759;--orange:#ff9500;--fill:rgba(120,120,128,.12);--bar:rgba(249,249,249,.88)}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--txt:#fff;--sub:rgba(235,235,245,.6);--sep:rgba(84,84,88,.6);--blue:#0a84ff;--red:#ff453a;--green:#30d158;--orange:#ff9f0a;--fill:rgba(120,120,128,.24);--bar:rgba(22,22,23,.88)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,system-ui,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+.wrap{max-width:620px;margin:0 auto}
+#hub-back-slot{min-height:22px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:4px 4px 14px}
+h1{font-size:34px;font-weight:700;letter-spacing:.2px;margin:0}
+.where{font-size:13px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--sub);margin:0 4px 2px}
+h2{font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.3px;color:var(--sub);margin:24px 16px 7px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+h2 .link{font-size:14px;text-transform:none;letter-spacing:0}
+.list{background:var(--card);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 16px;color:var(--txt);text-decoration:none;width:100%;border:0;background:none;font:inherit;text-align:left}
+.list>.row+.row,.list>.row+label.row,.list>label.row+.row,.list>label.row+label.row{border-top:.5px solid var(--sep)}
+button.row{cursor:pointer}button.row:active{background:var(--fill)}
+.row .t{flex:1;min-width:0;font-size:16px}
+.row .s{display:block;font-size:13px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+.row .v{font-size:17px;font-weight:600;white-space:nowrap;text-align:right}
+.row .v small{display:block;font-size:12px;font-weight:400;color:var(--sub)}
+.chev{color:var(--sub);font-size:20px;opacity:.6}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--green)}
+.dot.o{background:var(--orange)}.dot.r{background:var(--red)}.dot.g{background:var(--fill)}
+.red{color:var(--red)!important}.orange{color:var(--orange)!important}.green{color:var(--green)!important}.muted{color:var(--sub)!important}
+.empty{color:var(--sub);font-size:15px;line-height:1.45;padding:14px 16px}
+.foot{margin:8px 16px 0;font-size:13px;color:var(--sub);line-height:1.4}
+.link{background:none;border:0;color:var(--blue);font:inherit;font-size:17px;padding:0;cursor:pointer}
+.btn{display:block;width:100%;height:50px;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-size:17px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5}.btn+.btn{margin-top:10px}
+.btn.grey{background:var(--card);color:var(--blue)}.btn.danger{background:var(--card);color:var(--red)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 6px}
+.act{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--card);border:0;border-radius:12px;padding:12px 14px;font:inherit;color:var(--txt);cursor:pointer;text-align:left}
+.act:active{opacity:.6}.act b{font-size:15px}.act span{font-size:12.5px;color:var(--sub)}
+.act i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:17px;font-weight:700}
+.chips{display:flex;gap:7px;overflow-x:auto;margin:0 -16px 6px;padding:2px 16px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:32px;padding:0 14px;border-radius:16px;border:0;background:var(--card);color:var(--txt);font:inherit;font-size:14.5px;font-weight:500;cursor:pointer}
+.chip.on{background:var(--txt);color:var(--bg)}
+.alert{display:flex;gap:10px;align-items:flex-start;background:var(--card);border-radius:12px;padding:12px 14px;margin:0 0 6px;font-size:14.5px;line-height:1.35}
+.alert b{display:block}
+.pill{font-size:12px;font-weight:600;padding:3px 8px;border-radius:10px;white-space:nowrap}
+.pill.o{background:rgba(255,149,0,.16);color:var(--orange)}.pill.r{background:rgba(255,59,48,.14);color:var(--red)}
+.pill.b{background:rgba(0,122,255,.13);color:var(--blue)}.pill.g{background:var(--fill);color:var(--sub)}
+.badge{background:var(--red);color:#fff;font-size:11px;font-weight:600;border-radius:9px;padding:1px 6px;position:absolute;top:2px;left:calc(50% + 6px)}
+/* barra in basso */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:6px 6px calc(env(safe-area-inset-bottom) + 4px)}
+.tabs button{position:relative;flex:1;max-width:130px;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--sub);font:inherit;font-size:10.5px;font-weight:500;padding:3px 0;cursor:pointer}
+.tabs button.on{color:var(--blue)}
+.tabs svg{width:26px;height:26px}
+/* fogli */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
+.ov.show{opacity:1}
+.sheet{background:var(--bg);width:100%;max-width:620px;max-height:93vh;overflow:auto;border-radius:14px 14px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 24px);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);-webkit-overflow-scrolling:touch}
+.ov.show .sheet{transform:none}
+@media (min-width:700px){.ov{align-items:center}.sheet{border-radius:14px;max-height:85vh}}
+.sh-head{display:flex;align-items:center;justify-content:space-between;height:44px;margin-bottom:4px;position:sticky;top:-8px;background:var(--bg);z-index:2}
+.sh-head b{font-size:17px;text-align:center;flex:1;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh-head .link{min-width:70px}.sh-head .link:last-child{text-align:right;font-weight:600}
+.sheet h2{margin-left:16px}
+input,select,textarea{font:inherit;font-size:17px;color:var(--txt)}
+.fld{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 16px}
+.list>.fld+.fld,.list>.row+.fld,.list>.fld+.row{border-top:.5px solid var(--sep)}
+.fld>span{flex:1}
+.fld input:not([type=checkbox]),.fld select{border:0;background:none;outline:none;text-align:right;max-width:60%;color:var(--sub);-webkit-appearance:none;appearance:none}
+.fld input[type=text]{color:var(--txt)}
+.fld input[type=date]{min-height:30px}
+textarea{display:block;width:100%;border:0;background:none;outline:none;padding:12px 16px;resize:none;min-height:64px}
+.step{display:flex;align-items:center;gap:0;background:var(--fill);border-radius:9px;flex:none}
+.step button{width:38px;height:34px;border:0;background:none;color:var(--txt);font-size:21px;cursor:pointer;line-height:1}
+.step button:active{opacity:.4}
+.step input{width:54px;height:34px;border:0;background:none;text-align:center!important;color:var(--txt)!important;font-weight:600;outline:none;max-width:none!important;-moz-appearance:textfield}
+.step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.sw{position:relative;width:51px;height:31px;flex:none}
+.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;background:var(--fill);border-radius:16px;transition:background .2s}
+.sw span::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:transform .2s}
+.sw input:checked+span{background:var(--green)}
+.sw input:checked+span::after{transform:translateX(20px)}
+.err{color:var(--red);font-size:14px;margin:10px 4px 0;min-height:18px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translate(-50%,20px);opacity:0;z-index:60;background:rgba(30,30,32,.92);color:#fff;font-size:15px;padding:11px 16px;border-radius:14px;max-width:88vw;text-align:center;transition:all .25s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.gate{max-width:380px;margin:10vh auto 0;text-align:center}
+.gate .logo{width:84px;height:84px;margin:0 auto 18px;border-radius:20px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.gate .logo img{width:100%;height:100%}
+.gate h1{margin:0 0 6px}.gate p{color:var(--sub);font-size:15px;line-height:1.4;margin:0 0 22px}
+.gate .list{text-align:left;margin-bottom:8px}
+.gate input{display:block;width:100%;border:0;background:none;outline:none;height:50px;padding:0 16px}
+.gate input+input{border-top:.5px solid var(--sep)}
+.gate .alt{margin-top:18px}
+[hidden]{display:none!important}
+.spin{margin:30vh auto 0;width:28px;height:28px;border:3px solid var(--fill);border-top-color:var(--sub);border-radius:50%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.day{font-size:13px;color:var(--sub);margin:18px 16px 6px;text-transform:capitalize}
+.q{font-variant-numeric:tabular-nums}
+.plus{color:var(--green)}.minus{color:var(--txt)}
+</style>
+</head>
+<body>
+<div class="wrap"><div id="hub-back-slot"></div><div id="app"><div class="spin"></div></div></div>
+<nav class="tabs" id="tabs" hidden></nav>
+<div class="ov" id="ov" hidden><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPA_URL = "https://jbfuaxwusglfgikjtdqa.supabase.co";
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpiZnVheHd1c2dsZmdpa2p0ZHFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxNzc5NzYsImV4cCI6MjExMDc1Mzk3Nn0.qIAs1D2IoM6K_f1z_hY6WxZZpyU9-XusZNMC3jpedKE";
+const SEDI = ["BO", "EP", "PE", "RU", "SB"];
+const NOME_LUOGO = { MC: "Magazzino centrale", BO: "BO", EP: "EP", PE: "PE", RU: "RU", SB: "SB" };
+const TIPI = { produzione: ["Produzione", "#34c759", "+"], uscita: ["Consegna", "#007aff", "→"], entrata: ["Arrivata", "#007aff", "↓"],
+  conteggio: ["Conteggio", "#8e8e93", "#"], scarto: ["Scarto", "#ff3b30", "×"], storno: ["Storno", "#ff9500", "↺"] };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = n => Number(n || 0).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+const oggiISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+const giorni = d => d ? Math.round((new Date(d + "T00:00:00") - new Date(oggiISO() + "T00:00:00")) / 864e5) : null;
+const dataBreve = d => new Date(d.length === 10 ? d + "T00:00:00" : d).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+const ora = d => new Date(d).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const chi = m => (m || "").split("@")[0];
+
+let sb = null, session = null, io = null, modoGate = "in";
+const S = { creme: [], giac: [], rich: [], mov: [], tab: "scorte", luogo: "MC", movLuogo: "tutti", centrale: false, sede: null };
+try { sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true } }); } catch (e) {}
+
+// ---------- utilità ----------
+function traduci(e) {
+  const m = String((e && e.message) || e || "");
+  const l = m.toLowerCase();
+  if (l.includes("invalid login")) return "Email o password non corrette.";
+  if (l.includes("fetch") || l.includes("network")) return "Nessuna connessione. Riprova.";
+  if (l.includes("creme_nome_uq") || l.includes("duplicate")) return "Esiste già una crema con questo nome.";
+  if (l.includes("row-level security") || l.includes("permission denied")) return "Non hai il permesso per farlo.";
+  return m || "Qualcosa non ha funzionato.";
+}
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2600); }
+const crema = id => S.creme.find(c => c.id === id) || { nome: "?", unita: "" };
+const unita = (c, q) => { const u = c.unita || ""; return Number(q) === 1 && u.endsWith("e") ? u.slice(0, -1) + "a" : Number(q) === 1 && u.endsWith("i") ? u.slice(0, -1) + "o" : u; };
+function lotti(luogo, id) { return S.giac.filter(g => g.sede === luogo && g.crema_id === id).sort((a, b) => (a.scadenza || "9") < (b.scadenza || "9") ? -1 : 1); }
+function totale(luogo, id) { return lotti(luogo, id).reduce((s, g) => s + Number(g.qta), 0); }
+function stato(luogo, id) { // la scadenza più vicina tra i lotti con quantità
+  const l = lotti(luogo, id).filter(g => Number(g.qta) > 0 && g.scadenza);
+  if (!l.length) return null;
+  const g = giorni(l[0].scadenza);
+  return { g, data: l[0].scadenza, qta: l[0].qta, lotti: l.length };
+}
+function testoScad(g, data) { return g < 0 ? "scaduta" + (g === -1 ? " ieri" : " da " + -g + " giorni") : g === 0 ? "scade oggi" : g === 1 ? "scade domani" : "scade il " + dataBreve(data); }
+function colScad(g) { return g == null ? "g" : g <= 0 ? "r" : g === 1 ? "o" : ""; }
+function step(name, val, extra = "") { return `<div class="step"><button type="button" data-step="-1">−</button><input type="number" inputmode="decimal" min="0" step="any" name="${name}" value="${val ?? ""}" placeholder="0" ${extra}><button type="button" data-step="1">+</button></div>`; }
+function luoghiMiei() { return S.centrale ? ["MC", ...SEDI] : [S.sede]; }
+
+// ---------- accesso ----------
+function vGate(msg = "") {
+  $("#tabs").hidden = true;
+  $("#app").innerHTML = `<div class="gate"><div class="logo"><img src="icon-192.png" alt=""></div>
+    <h1>Creme</h1><p>Entra con lo stesso account di "Le mie app".</p>
+    <form id="fgate"><div class="list"><input type="email" name="email" placeholder="Email" autocomplete="username" autocapitalize="off" required>
+    <input type="password" name="pw" placeholder="Password" autocomplete="current-password" required></div>
+    <div class="err" id="gerr">${esc(msg)}</div><button class="btn" id="gbtn">Accedi</button></form>
+    <div class="alt"><a class="link" href="/">Registrati da Le mie app</a></div></div>`;
+  $("#fgate").onsubmit = async ev => {
+    ev.preventDefault(); const f = ev.target; $("#gbtn").disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.pw.value });
+    if (error) { $("#gerr").textContent = traduci(error); $("#gbtn").disabled = false; return; }
+    session = (await sb.auth.getSession()).data.session; avvia();
+  };
+}
+function vNoAccesso(t) {
+  $("#tabs").hidden = true;
+  $("#app").innerHTML = `<div class="gate"><div class="logo"><img src="icon-192.png" alt=""></div><h1>Creme</h1>
+    <p>${t}</p><a class="btn" href="/" style="line-height:50px;text-decoration:none">Vai a Le mie app</a>
+    <div class="alt"><button class="link" data-act="esci">Esci</button></div></div>`;
+}
+
+// ---------- dati ----------
+async function carica() {
+  const da = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [c, g, r] = await Promise.all([
+    sb.from("creme").select("*").order("nome"),
+    sb.from("creme_giacenze").select("*"),
+    sb.from("creme_richieste").select("*").or(`stato.eq.aperta,creato.gte.${da}`).order("creato", { ascending: false }).limit(400)
+  ]);
+  const e = c.error || g.error || r.error; if (e) throw e;
+  S.creme = c.data; S.giac = g.data; S.rich = r.data;
+  try { localStorage.setItem("creme-cache", JSON.stringify({ uid: session.user.id, io, creme: S.creme, giac: S.giac, rich: S.rich })); } catch (_) {}
+}
+async function caricaMov() {
+  let q = sb.from("creme_mov").select("*").order("creato", { ascending: false }).limit(300);
+  if (S.movLuogo !== "tutti") q = q.eq("sede", S.movLuogo);
+  const { data, error } = await q; if (error) throw error; S.mov = data;
+}
+async function aggiorna() { try { await carica(); if (S.tab === "mov") await caricaMov(); } catch (e) { toast(traduci(e)); } render(); }
+
+async function avvia() {
+  if (!sb) return vNoAccesso("Nessuna connessione. Riprova quando sei online.");
+  session = (await sb.auth.getSession()).data.session;
+  if (!session) return vGate();
+  try { const { data, error } = await sb.rpc("hub_io"); if (error) throw error; io = data; }
+  catch (e) { // offline: ultima situazione nota
+    try { const c = JSON.parse(localStorage.getItem("creme-cache")); if (c && c.uid === session.user.id) { io = c.io; Object.assign(S, { creme: c.creme, giac: c.giac, rich: c.rich }); } } catch (_) {}
+    if (!io) return vNoAccesso("Nessuna connessione. Riprova quando sei online.");
+  }
+  if (!io || !io.approvato || !(io.apps || []).includes("creme")) return vNoAccesso("Non hai ancora accesso a Creme. Chiedi all'amministratore di attivarla da Le mie app.");
+  S.centrale = !io.sede; S.sede = io.sede || null; S.luogo = S.centrale ? "MC" : io.sede;
+  render();
+  try { await carica(); } catch (e) { toast(traduci(e)); }
+  render();
+}
+
+// ---------- schermate ----------
+const ICONE = {
+  scorte: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 9h12l-1 11H7L6 9z"/><path d="M5 6.5h14V9H5zM9 3.5h6v3H9z"/></svg>',
+  rich: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>',
+  mov: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
+  creme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 7l2.6 1.5M17.2 15.5l2.6 1.5M4.2 17l2.6-1.5M17.2 8.5 19.8 7"/></svg>'
+};
+function render() {
+  if (!io) return;
+  const aperte = S.rich.filter(r => r.stato === "aperta").length;
+  const tabs = [["scorte", "Scorte"], ["rich", "Richieste"], ["mov", "Movimenti"], ...(S.centrale ? [["creme", "Creme"]] : [])];
+  $("#tabs").hidden = false;
+  $("#tabs").innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${ICONE[k]}${n}${k === "rich" && aperte ? `<span class="badge">${aperte}</span>` : ""}</button>`).join("");
+  const v = { scorte: vScorte, rich: vRichieste, mov: vMovimenti, creme: vCreme }[S.tab] || vScorte;
+  $("#app").innerHTML = v();
+}
+function testa(titolo, dove, destra = "") {
+  return `<p class="where">${esc(dove)}</p><div class="top"><h1>${titolo}</h1>${destra}</div>`;
+}
+
+// Scorte
+function vScorte() {
+  const L = S.luogo;
+  let h = testa("Scorte", S.centrale ? "Creme" : "Punto vendita " + S.sede);
+  if (S.centrale) h += `<div class="chips">${[["MC", "Magazzino"], ...SEDI.map(s => [s, s]), ["tutti", "Tutti"]].map(([k, n]) => `<button class="chip ${L === k ? "on" : ""}" data-luogo="${k}">${n}</button>`).join("")}</div>`;
+  const attive = S.creme.filter(c => c.attiva || S.giac.some(g => g.crema_id === c.id));
+  if (!S.creme.length) return h + `<div class="list"><p class="empty">${S.centrale ? "Non ci sono ancora creme. Aggiungile dalla sezione <b>Creme</b> qui sotto." : "Il magazzino centrale non ha ancora inserito le creme."}</p></div>`;
+
+  if (L === "tutti") {
+    h += `<h2>Quante ce ne sono, per punto</h2><div class="list">` + attive.map(c => {
+      const per = ["MC", ...SEDI].map(s => [s, totale(s, c.id)]).filter(x => x[1]);
+      const tot = per.reduce((s, x) => s + x[1], 0);
+      return `<div class="row"><span class="t">${esc(c.nome)}<span class="s">${per.length ? per.map(([s, q]) => `${s === "MC" ? "Mag." : s} ${num(q)}`).join(" · ") : "nessuna"}</span></span><span class="v q">${num(tot)}<small>${esc(c.unita)}</small></span></div>`;
+    }).join("") + `</div>`;
+    return h;
+  }
+
+  // avvisi
+  const avvisi = [];
+  attive.forEach(c => { const st = stato(L, c.id); if (st && st.g <= 1) avvisi.push([c, st]); });
+  const sotto = L === "MC" ? attive.filter(c => c.attiva && Number(c.scorta_min) > 0 && totale("MC", c.id) < Number(c.scorta_min)) : [];
+  if (avvisi.length) h += `<div class="alert"><span class="dot ${avvisi.some(a => a[1].g <= 0) ? "r" : "o"}" style="margin-top:4px"></span><span><b>Da controllare</b>${avvisi.map(([c, st]) => `${esc(c.nome)}: ${num(st.qta)} ${esc(testoScad(st.g, st.data))}`).join("<br>")}</span></div>`;
+  if (sotto.length) h += `<div class="alert"><span class="dot o" style="margin-top:4px"></span><span><b>Da produrre</b>${sotto.map(c => `${esc(c.nome)}: ${num(totale("MC", c.id))} su minimo ${num(c.scorta_min)}`).join("<br>")}</span></div>`;
+
+  const puoAgire = S.centrale || L === S.sede;
+  if (puoAgire) {
+    h += `<div class="acts">` + (L === "MC"
+      ? `<button class="act" data-act="produci"><i style="background:var(--green)">+</i><b>Produci</b><span>Nuovo lotto</span></button>
+         <button class="act" data-act="consegna"><i style="background:var(--blue)">→</i><b>Consegna</b><span>A un punto vendita</span></button>`
+      : `<button class="act" data-act="contaTutto"><i style="background:#8e8e93">#</i><b>Conta</b><span>Quante ne sono rimaste</span></button>
+         <button class="act" data-act="${S.centrale ? "consegna" : "richiedi"}" data-sede="${L}"><i style="background:var(--blue)">${S.centrale ? "→" : "+"}</i><b>${S.centrale ? "Consegna" : "Richiedi"}</b><span>${S.centrale ? "Porta creme a " + L : "Al magazzino centrale"}</span></button>`) + `</div>`;
+  }
+  h += `<h2>${esc(NOME_LUOGO[L])}${L === "MC" ? `<button class="link" data-act="contaTutto">Conta</button>` : ""}</h2><div class="list">` + attive.map(c => {
+    const q = totale(L, c.id), st = stato(L, c.id);
+    const sub = q <= 0 ? (q < 0 ? "quantità negativa: fai un conteggio" : "finita") : st ? `${testoScad(st.g, st.data)}${st.lotti > 1 ? " · " + st.lotti + " lotti" : ""}` : "senza scadenza";
+    const col = q < 0 ? "r" : q === 0 ? "g" : st ? colScad(st.g) : "";
+    return `<button class="row" data-crema="${c.id}"><span class="dot ${col}"></span><span class="t">${esc(c.nome)}${c.attiva ? "" : ` <span class="pill g">non attiva</span>`}<span class="s ${col === "r" ? "red" : col === "o" ? "orange" : ""}">${esc(sub)}</span></span><span class="v q ${q <= 0 ? "muted" : ""}">${num(q)}<small>${esc(unita(c, q))}</small></span><span class="chev">›</span></button>`;
+  }).join("") + `</div>`;
+  if (!S.centrale) h += `<p class="foot">A fine giornata usa <b>Conta</b>: scrivi quante creme sono rimaste e l'app registra da sola quante ne avete usate.</p>`;
+  return h;
+}
+
+// Richieste
+function vRichieste() {
+  const aperte = S.rich.filter(r => r.stato === "aperta");
+  let h = testa("Richieste", S.centrale ? "Dai punti vendita" : "Punto vendita " + S.sede);
+  if (S.centrale) {
+    if (!aperte.length) h += `<div class="list"><p class="empty">Nessuna richiesta aperta. Quando un punto vendita chiede delle creme, la trovi qui.</p></div>`;
+    SEDI.forEach(s => {
+      const rs = aperte.filter(r => r.sede === s); if (!rs.length) return;
+      h += `<h2>${s}<button class="link" data-act="consegna" data-sede="${s}" data-prep="1">Prepara consegna</button></h2><div class="list">` +
+        rs.map(rigaRich).join("") + `</div>`;
+    });
+  } else {
+    h += `<button class="btn" data-act="richiedi" data-sede="${S.sede}">Richiedi creme</button>`;
+    h += `<h2>Aperte</h2><div class="list">${aperte.length ? aperte.map(rigaRich).join("") : `<p class="empty">Nessuna richiesta aperta.</p>`}</div>`;
+  }
+  const chiuse = S.rich.filter(r => r.stato !== "aperta").slice(0, 60);
+  if (chiuse.length) h += `<h2>Ultimi 30 giorni</h2><div class="list">${chiuse.map(rigaRich).join("")}</div>`;
+  return h;
+}
+function rigaRich(r) {
+  const c = crema(r.crema_id);
+  const pill = r.stato === "aperta" ? `<span class="pill o">aperta</span>` : r.stato === "evasa" ? `<span class="pill b">consegnata</span>` : `<span class="pill g">annullata</span>`;
+  const t = `<span class="t">${S.centrale ? "" : ""}${esc(c.nome)} · <b class="q">${num(r.qta)}</b> ${esc(unita(c, r.qta))}<span class="s">${S.centrale ? r.sede + " · " : ""}${dataBreve(r.creato)} ${ora(r.creato)} · ${esc(chi(r.chi_email))}${r.nota ? " · " + esc(r.nota) : ""}</span></span>`;
+  return r.stato === "aperta" ? `<button class="row" data-rich="${r.id}">${t}${pill}</button>` : `<div class="row">${t}${pill}</div>`;
+}
+
+// Movimenti
+function vMovimenti() {
+  let h = testa("Movimenti", S.centrale ? "Storico" : "Punto vendita " + S.sede);
+  if (S.centrale) h += `<div class="chips">${[["tutti", "Tutti"], ["MC", "Magazzino"], ...SEDI.map(s => [s, s])].map(([k, n]) => `<button class="chip ${S.movLuogo === k ? "on" : ""}" data-movluogo="${k}">${n}</button>`).join("")}</div>`;
+  if (!S.mov.length) return h + `<div class="list"><p class="empty">${S.mov.caricato ? "Nessun movimento." : "Caricamento…"}</p></div>`;
+  const stornati = new Set(S.mov.filter(m => m.tipo === "storno").map(m => m.rif));
+  let giorno = "";
+  S.mov.forEach((m, i) => {
+    const g = new Date(m.creato).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+    if (g !== giorno) { h += (giorno ? `</div>` : "") + `<p class="day">${g}</p><div class="list">`; giorno = g; }
+    const c = crema(m.crema_id), t = TIPI[m.tipo] || [m.tipo, "#8e8e93", "·"], q = Number(m.qta);
+    h += `<button class="row" data-mov="${m.id}"><span class="mini" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:700;background:${t[1]}">${t[2]}</span>
+      <span class="t">${esc(c.nome)}<span class="s">${esc(t[0])}${S.centrale && S.movLuogo === "tutti" ? " · " + m.sede : ""} · lotto ${esc(m.lotto)} · ${ora(m.creato)} ${esc(chi(m.chi_email))}${m.nota ? " · " + esc(m.nota) : ""}</span></span>
+      <span class="v q ${q > 0 ? "plus" : "minus"} ${stornati.has(m.id) ? "muted" : ""}" ${stornati.has(m.id) ? 'style="text-decoration:line-through"' : ""}>${q > 0 ? "+" : "−"}${num(Math.abs(q))}</span></button>`;
+  });
+  return h + `</div><p class="foot">Gli ultimi 300 movimenti. Un movimento sbagliato non si cancella: il magazzino centrale lo storna, così resta la traccia.</p>`;
+}
+
+// Anagrafica creme
+function vCreme() {
+  let h = testa("Creme", "Anagrafica", `<button class="link" data-act="nuovaCrema" style="font-size:30px;line-height:1;margin-bottom:4px" aria-label="Nuova crema">+</button>`);
+  if (!S.creme.length) return h + `<div class="list"><p class="empty">Aggiungi la prima crema con il <b>+</b> in alto.</p></div>`;
+  return h + `<div class="list">` + S.creme.map(c => `<button class="row" data-editcrema="${c.id}"><span class="t">${esc(c.nome)}${c.attiva ? "" : ` <span class="pill g">non attiva</span>`}<span class="s">${esc(c.unita)} · dura ${c.giorni_scadenza} giorni${Number(c.scorta_min) ? " · minimo " + num(c.scorta_min) : ""}</span></span><span class="chev">›</span></button>`).join("") + `</div>
+    <p class="foot">Le creme non si cancellano: si disattivano, così lo storico resta.</p>`;
+}
+
+// ---------- fogli ----------
+function apri(html, onSubmit) {
+  $("#sheet").innerHTML = `<form id="fsheet" autocomplete="off">${html}<div class="err" id="serr"></div></form>`;
+  const ov = $("#ov"); ov.hidden = false; requestAnimationFrame(() => ov.classList.add("show"));
+  $("#fsheet").onsubmit = async ev => {
+    ev.preventDefault();
+    const b = $("#fsheet [data-ok]"); if (b) b.disabled = true; $("#serr").textContent = "";
+    try { const msg = await onSubmit(new FormData(ev.target), ev.target); chiudi(); if (msg) toast(msg); await aggiorna(); }
+    catch (e) { $("#serr").textContent = traduci(e); if (b) b.disabled = false; }
+  };
+}
+function chiudi() { const ov = $("#ov"); ov.classList.remove("show"); setTimeout(() => { ov.hidden = true; $("#sheet").innerHTML = ""; }, 250); }
+const head = (t, ok) => `<div class="sh-head"><button type="button" class="link" data-act="chiudi">Annulla</button><b>${esc(t)}</b>${ok ? `<button class="link" data-ok>${esc(ok)}</button>` : `<span style="min-width:70px"></span>`}</div>`;
+const optCreme = sel => S.creme.filter(c => c.attiva).map(c => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
+const qn = v => Number(String(v || "").replace(",", ".")) || 0;
+
+function fDettaglio(id) {
+  const c = crema(id), L = S.luogo, ls = lotti(L, id), q = totale(L, id), puo = S.centrale || L === S.sede;
+  apri(head(c.nome) + `
+    <div class="list"><div class="row"><span class="t">${esc(NOME_LUOGO[L])}</span><span class="v q">${num(q)} <small style="display:inline">${esc(unita(c, q))}</small></span></div></div>
+    <h2>Lotti</h2><div class="list">${ls.length ? ls.map(g => { const d = giorni(g.scadenza); return `<div class="row"><span class="dot ${Number(g.qta) <= 0 ? "g" : colScad(d)}"></span><span class="t">Lotto ${esc(g.lotto)}<span class="s">${g.scadenza ? esc(testoScad(d, g.scadenza)) : "senza scadenza"}</span></span><span class="v q">${num(g.qta)}</span></div>`; }).join("") : `<p class="empty">Nessun lotto.</p>`}</div>
+    ${puo ? `<h2>Azioni</h2><div class="list">
+      ${L === "MC" ? `<button type="button" class="row" data-act="produci" data-c="${id}"><span class="t" style="color:var(--blue)">Produci un nuovo lotto</span></button>` : ""}
+      <button type="button" class="row" data-act="conta" data-c="${id}"><span class="t" style="color:var(--blue)">Conta quante ce ne sono</span></button>
+      ${q > 0 ? `<button type="button" class="row" data-act="scarta" data-c="${id}"><span class="t" style="color:var(--red)">Butta (scaduta, rovinata…)</span></button>` : ""}
+    </div>` : ""}
+    ${c.note ? `<p class="foot">${esc(c.note)}</p>` : ""}`, () => {});
+}
+
+function fProduci(id) {
+  apri(head("Produci", "Salva") + `
+    <div class="list">
+      <label class="fld"><span>Crema</span><select name="crema" required>${id ? "" : `<option value="">Scegli…</option>`}${optCreme(id)}</select></label>
+      <div class="fld"><span>Quantità</span>${step("qta", "", "required")}</div>
+      <label class="fld"><span>Prodotta il</span><input type="date" name="data" value="${oggiISO()}" max="${oggiISO()}"></label>
+    </div>
+    <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Facoltativa"></textarea></div>
+    <p class="foot">Il lotto e la scadenza si creano da soli in base ai giorni di durata della crema.</p>`, async f => {
+    const c = f.get("crema"), q = qn(f.get("qta"));
+    if (!c) throw new Error("Scegli la crema."); if (q <= 0) throw new Error("Scrivi la quantità.");
+    const { data, error } = await sb.rpc("creme_produci", { p_crema: c, p_qta: q, p_data: f.get("data") || null, p_nota: f.get("nota") || null });
+    if (error) throw error;
+    return `${crema(c).nome}: lotto ${data} registrato`;
+  });
+}
+
+function fConsegna(sede, prep) {
+  const aperte = sede ? S.rich.filter(r => r.stato === "aperta" && r.sede === sede) : [];
+  const vuole = {}; if (prep) aperte.forEach(r => vuole[r.crema_id] = (vuole[r.crema_id] || 0) + Number(r.qta));
+  const disp = S.creme.filter(c => c.attiva || vuole[c.id]);
+  apri(head("Consegna", "Consegna") + `
+    <div class="list"><label class="fld"><span>A</span><select name="sede" required>${sede ? "" : `<option value="">Scegli il punto vendita…</option>`}${SEDI.map(s => `<option ${s === sede ? "selected" : ""}>${s}</option>`).join("")}</select></label></div>
+    <h2>Creme</h2><div class="list">${disp.map(c => { const m = totale("MC", c.id); return `<div class="fld"><span>${esc(c.nome)}<span class="s" style="display:block;font-size:13px;color:var(--sub)">in magazzino ${num(m)}${vuole[c.id] ? ` · chieste <b>${num(vuole[c.id])}</b>` : ""}</span></span>${step("c_" + c.id, vuole[c.id] || "")}</div>`; }).join("")}</div>
+    <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Facoltativa"></textarea></div>
+    <p class="foot">Escono per primi i lotti che scadono prima. ${prep && aperte.length ? (aperte.length === 1 ? `La richiesta aperta di ${sede} diventa “consegnata”.` : `Le ${aperte.length} richieste aperte di ${sede} diventano “consegnate”.`) : ""}</p>`, async f => {
+    const s = f.get("sede"); if (!s) throw new Error("Scegli il punto vendita.");
+    const righe = disp.map(c => ({ crema: c.id, qta: qn(f.get("c_" + c.id)) })).filter(r => r.qta > 0);
+    if (!righe.length) throw new Error("Scrivi almeno una quantità.");
+    const rich = S.rich.filter(r => r.stato === "aperta" && r.sede === s && righe.some(x => x.crema === r.crema_id)).map(r => r.id);
+    const { error } = await sb.rpc("creme_consegna", { p_sede: s, p_righe: righe, p_richieste: rich, p_nota: f.get("nota") || null });
+    if (error) throw error;
+    return `Consegna a ${s} registrata`;
+  });
+}
+
+function fRichiedi(sede) {
+  apri(head("Richiedi", "Invia") + `
+    <p class="foot" style="margin:4px 16px 10px">Al magazzino centrale, per ${esc(sede)}.</p>
+    <div class="list">${S.creme.filter(c => c.attiva).map(c => `<div class="fld"><span>${esc(c.nome)}<span class="s" style="display:block;font-size:13px;color:var(--sub)">ne avete ${num(totale(sede, c.id))} ${esc(c.unita)}</span></span>${step("c_" + c.id, "")}</div>`).join("") || `<p class="empty">Nessuna crema disponibile.</p>`}</div>
+    <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Es. serve entro domani"></textarea></div>`, async f => {
+    const righe = S.creme.filter(c => c.attiva).map(c => ({ crema: c.id, qta: qn(f.get("c_" + c.id)) })).filter(r => r.qta > 0);
+    if (!righe.length) throw new Error("Scrivi almeno una quantità.");
+    const { error } = await sb.rpc("creme_richiedi", { p_sede: sede, p_righe: righe, p_nota: f.get("nota") || null });
+    if (error) throw error;
+    return "Richiesta inviata";
+  });
+}
+
+function fConta(id) {
+  const L = S.luogo, c = crema(id), att = totale(L, id);
+  apri(head("Conta " + c.nome, "Salva") + `
+    <div class="list"><div class="row"><span class="t">Secondo l'app</span><span class="v q">${num(att)}</span></div>
+    <div class="fld"><span>Contate adesso</span>${step("qta", "", "required autofocus")}</div></div>
+    <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Facoltativa"></textarea></div>
+    <p class="foot">Se ne contate meno, la differenza conta come usata (dai lotti più vecchi). Se ne contate di più, viene aggiunta.</p>`, async f => {
+    if (f.get("qta") === "") throw new Error("Scrivi quante ce ne sono.");
+    const { data, error } = await sb.rpc("creme_conta", { p_sede: L, p_crema: id, p_contate: qn(f.get("qta")), p_nota: f.get("nota") || null });
+    if (error) throw error;
+    return Number(data) === 0 ? "Tutto torna" : Number(data) < 0 ? `Usate ${num(-data)}` : `Aggiunte ${num(data)}`;
+  });
+}
+
+function fContaTutto() {
+  const L = S.luogo, cs = S.creme.filter(c => c.attiva || totale(L, c.id));
+  apri(head("Conta " + (L === "MC" ? "magazzino" : L), "Salva") + `
+    <p class="foot" style="margin:4px 16px 10px">Scrivi quante ce ne sono adesso. Lascia vuote quelle che non hai contato.</p>
+    <div class="list">${cs.map(c => `<div class="fld"><span>${esc(c.nome)}<span class="s" style="display:block;font-size:13px;color:var(--sub)">secondo l'app ${num(totale(L, c.id))} ${esc(c.unita)}</span></span>${step("c_" + c.id, "")}</div>`).join("")}</div>`, async f => {
+    const righe = cs.filter(c => f.get("c_" + c.id) !== "").map(c => [c, qn(f.get("c_" + c.id))]);
+    if (!righe.length) throw new Error("Non hai scritto nessuna quantità.");
+    let usate = 0, err = [];
+    for (const [c, q] of righe) { // una alla volta: ognuna è un movimento a sé
+      const { data, error } = await sb.rpc("creme_conta", { p_sede: L, p_crema: c.id, p_contate: q, p_nota: null });
+      if (error) err.push(c.nome + ": " + traduci(error)); else if (Number(data) < 0) usate++;
+    }
+    if (err.length) { await aggiorna(); throw new Error(err.join("\n")); }
+    return `Conteggio salvato (${righe.length} creme)`;
+  });
+}
+
+function fScarta(id) {
+  const L = S.luogo, c = crema(id), ls = lotti(L, id).filter(g => Number(g.qta) > 0);
+  apri(head("Butta " + c.nome, "Salva") + `
+    <div class="list">
+      <label class="fld"><span>Lotto</span><select name="lotto"><option value="">I più vecchi</option>${ls.map(g => `<option value="${esc(g.lotto)}">${esc(g.lotto)} (${num(g.qta)})</option>`).join("")}</select></label>
+      <div class="fld"><span>Quantità</span>${step("qta", "", "required")}</div>
+    </div>
+    <h2>Motivo</h2><div class="list"><textarea name="nota" placeholder="Es. scaduta, caduta, non buona"></textarea></div>`, async f => {
+    const q = qn(f.get("qta")); if (q <= 0) throw new Error("Scrivi la quantità.");
+    const { error } = await sb.rpc("creme_scarta", { p_sede: L, p_crema: id, p_qta: q, p_lotto: f.get("lotto") || null, p_nota: f.get("nota") || null });
+    if (error) throw error;
+    return "Scarto registrato";
+  });
+}
+
+function fRich(id) {
+  const r = S.rich.find(x => x.id === id); if (!r) return;
+  const c = crema(r.crema_id);
+  apri(head("Richiesta") + `
+    <div class="list"><div class="row"><span class="t">${esc(c.nome)}<span class="s">${r.sede} · ${dataBreve(r.creato)} ${ora(r.creato)} · ${esc(r.chi_email || "")}</span></span><span class="v q">${num(r.qta)}</span></div>
+    ${r.nota ? `<div class="row"><span class="t s" style="font-size:15px">${esc(r.nota)}</span></div>` : ""}</div>
+    <div style="margin-top:18px">
+    ${S.centrale ? `<button type="button" class="btn" data-act="consegna" data-sede="${r.sede}" data-prep="1">Prepara consegna per ${r.sede}</button>` : ""}
+    <button type="button" class="btn danger" data-act="annullaRich" data-id="${r.id}">Annulla la richiesta</button></div>`, () => {});
+}
+
+function fMov(id) {
+  const m = S.mov.find(x => x.id === id); if (!m) return;
+  const c = crema(m.crema_id), t = TIPI[m.tipo] || [m.tipo];
+  const stornato = S.mov.some(x => x.tipo === "storno" && x.rif === m.id);
+  const coppia = m.rif && (m.tipo === "uscita" || m.tipo === "entrata") ? S.mov.filter(x => x.rif === m.rif && x.id !== m.id) : [];
+  apri(head(t[0]) + `
+    <div class="list">
+      <div class="row"><span class="t">${esc(c.nome)}</span><span class="v q">${Number(m.qta) > 0 ? "+" : "−"}${num(Math.abs(m.qta))}</span></div>
+      <div class="row"><span class="t">Dove</span><span class="s">${esc(NOME_LUOGO[m.sede])}</span></div>
+      <div class="row"><span class="t">Lotto</span><span class="s">${esc(m.lotto)}${m.scadenza ? " · scade " + dataBreve(m.scadenza) : ""}</span></div>
+      <div class="row"><span class="t">Quando</span><span class="s">${new Date(m.creato).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}</span></div>
+      <div class="row"><span class="t">Chi</span><span class="s">${esc(m.chi_email || "")}</span></div>
+      ${m.nota ? `<div class="row"><span class="t">Nota</span><span class="s">${esc(m.nota)}</span></div>` : ""}
+    </div>
+    ${stornato ? `<p class="foot">Questo movimento è stato stornato.</p>` : ""}
+    ${S.centrale && m.tipo !== "storno" && !stornato ? `<div style="margin-top:18px"><button type="button" class="btn danger" data-act="storna" data-id="${m.id}">Storna (annulla con un movimento opposto)</button></div>
+      <p class="foot">${m.tipo === "uscita" || m.tipo === "entrata" ? "Viene stornata tutta la consegna: le creme tornano in magazzino e le richieste tornano aperte." : "Il movimento resta nello storico insieme allo storno."}</p>` : ""}`, () => {});
+}
+
+function fCrema(id) {
+  const c = id ? S.creme.find(x => x.id === id) : { nome: "", unita: "vaschette", giorni_scadenza: 5, scorta_min: 0, attiva: true, note: "" };
+  apri(head(id ? "Modifica" : "Nuova crema", "Salva") + `
+    <div class="list">
+      <label class="fld"><span>Nome</span><input type="text" name="nome" value="${esc(c.nome)}" placeholder="Es. Crema di limone" required></label>
+      <label class="fld"><span>Unità</span><input type="text" name="unita" value="${esc(c.unita)}" placeholder="vaschette, kg, sac à poche"></label>
+      <div class="fld"><span>Dura (giorni)</span>${step("giorni_scadenza", c.giorni_scadenza)}</div>
+      <div class="fld"><span>Scorta minima</span>${step("scorta_min", Number(c.scorta_min) || "")}</div>
+      <label class="fld"><span>Attiva</span><span class="sw"><input type="checkbox" name="attiva" ${c.attiva ? "checked" : ""}><span></span></span></label>
+    </div>
+    <h2>Note (ricetta, conservazione…)</h2><div class="list"><textarea name="note" rows="4">${esc(c.note || "")}</textarea></div>
+    <p class="foot">La scorta minima serve per l'avviso “Da produrre” nel magazzino centrale.</p>`, async f => {
+    const nuovo = { nome: String(f.get("nome") || "").trim(), unita: String(f.get("unita") || "").trim() || "vaschette", giorni_scadenza: Math.round(qn(f.get("giorni_scadenza"))),
+      scorta_min: qn(f.get("scorta_min")), attiva: f.get("attiva") === "on", note: String(f.get("note") || "").trim() || null };
+    if (!nuovo.nome) throw new Error("Scrivi il nome.");
+    if (!id) { const { error } = await sb.from("creme").insert(nuovo); if (error) throw error; return nuovo.nome + " aggiunta"; }
+    // solo i campi cambiati
+    const patch = {}; Object.keys(nuovo).forEach(k => { if (String(nuovo[k] ?? "") !== String(c[k] ?? "")) patch[k] = nuovo[k]; });
+    if (!Object.keys(patch).length) return "";
+    const { error } = await sb.from("creme").update(patch).eq("id", id); if (error) throw error;
+    return "Salvato";
+  });
+}
+
+// ---------- tocchi ----------
+document.addEventListener("click", async ev => {
+  const t = ev.target;
+  const st = t.closest("[data-step]");
+  if (st) { const i = st.parentNode.querySelector("input"); i.value = Math.max(0, qn(i.value) + Number(st.dataset.step)); return; }
+  if (t === $("#ov")) return chiudi();
+  let el;
+  if ((el = t.closest("[data-tab]"))) { S.tab = el.dataset.tab; window.scrollTo(0, 0); render(); if (S.tab === "mov") { await caricaMov().catch(e => toast(traduci(e))); S.mov.caricato = true; render(); } return; }
+  if ((el = t.closest("[data-luogo]"))) { S.luogo = el.dataset.luogo; return render(); }
+  if ((el = t.closest("[data-movluogo]"))) { S.movLuogo = el.dataset.movluogo; S.mov = []; render(); await caricaMov().catch(e => toast(traduci(e))); S.mov.caricato = true; return render(); }
+  if ((el = t.closest("[data-crema]"))) return fDettaglio(el.dataset.crema);
+  if ((el = t.closest("[data-rich]"))) return fRich(el.dataset.rich);
+  if ((el = t.closest("[data-mov]"))) return fMov(el.dataset.mov);
+  if ((el = t.closest("[data-editcrema]"))) return fCrema(el.dataset.editcrema);
+  if (!(el = t.closest("[data-act]"))) return;
+  const a = el.dataset.act, aperto = !$("#ov").hidden;
+  const poi = fn => { if (aperto) { chiudi(); setTimeout(fn, 260); } else fn(); };
+  if (a === "chiudi") chiudi();
+  else if (a === "produci") poi(() => fProduci(el.dataset.c));
+  else if (a === "consegna") poi(() => fConsegna(el.dataset.sede, !!el.dataset.prep));
+  else if (a === "richiedi") poi(() => fRichiedi(el.dataset.sede || S.sede));
+  else if (a === "conta") poi(() => fConta(el.dataset.c));
+  else if (a === "contaTutto") poi(() => fContaTutto());
+  else if (a === "scarta") poi(() => fScarta(el.dataset.c));
+  else if (a === "nuovaCrema") fCrema(null);
+  else if (a === "annullaRich" || a === "storna") {
+    if (!confirm(a === "storna" ? "Stornare questo movimento?" : "Annullare la richiesta?")) return;
+    el.disabled = true;
+    const { error } = a === "storna" ? await sb.rpc("creme_storna", { p_mov: el.dataset.id, p_nota: null }) : await sb.rpc("creme_annulla_richiesta", { p_id: el.dataset.id });
+    if (error) { el.disabled = false; return toast(traduci(error)); }
+    chiudi(); toast(a === "storna" ? "Stornato" : "Richiesta annullata"); await aggiorna();
+  }
+  else if (a === "esci") { await sb.auth.signOut({ scope: "local" }).catch(() => {}); location.href = "/"; }
+});
+
+if (sb) sb.auth.onAuthStateChange((e, s) => { if (e === "SIGNED_OUT") { session = null; io = null; vGate(); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && io && $("#ov").hidden) aggiorna(); });
+avvia();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+<script src="/hub-back.js" defer></script>
+</body>
+</html>

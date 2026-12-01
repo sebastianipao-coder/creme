@@ -1,5 +1,5 @@
 // Creme: sempre aggiornata quando c'è rete, l'ultima versione in cache come riserva offline.
-const CACHE = 'creme-v1';
+const CACHE = 'creme-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('creme-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

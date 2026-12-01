@@ -76,7 +76,7 @@ button.row{cursor:pointer}button.row:active{background:var(--fill)}
 input,select,textarea{font:inherit;font-size:17px;color:var(--txt)}
 .fld{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 16px}
 .list>.fld+.fld,.list>.row+.fld,.list>.fld+.row{border-top:.5px solid var(--sep)}
-.fld>span{flex:1}
+.fld>span{flex:1}.fld>span.sw{flex:none}
 .fld input:not([type=checkbox]),.fld select{border:0;background:none;outline:none;text-align:right;max-width:60%;color:var(--sub);-webkit-appearance:none;appearance:none}
 .fld input[type=text]{color:var(--txt)}
 .fld input[type=date]{min-height:30px}
@@ -109,6 +109,11 @@ textarea{display:block;width:100%;border:0;background:none;outline:none;padding:
 .day{font-size:13px;color:var(--sub);margin:18px 16px 6px;text-transform:capitalize}
 .q{font-variant-numeric:tabular-nums}
 .plus{color:var(--green)}.minus{color:var(--txt)}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:4px 0 14px}
+.seg button{flex:1;height:30px;border:0;border-radius:7px;background:none;color:var(--txt);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15);font-weight:600}
+.ingr{gap:8px}.ingr input[type=text]{color:var(--txt)!important;min-width:0;width:0;flex:1}.ingr select{flex:none;max-width:none!important}.ingr input[type=number]{flex:none}
+.tabs button{max-width:110px}
 </style>
 </head>
 <body>
@@ -133,8 +138,8 @@ const dataBreve = d => new Date(d.length === 10 ? d + "T00:00:00" : d).toLocaleD
 const ora = d => new Date(d).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const chi = m => (m || "").split("@")[0];
 
-let sb = null, session = null, io = null, modoGate = "in";
-const S = { creme: [], giac: [], rich: [], mov: [], tab: "scorte", luogo: "MC", movLuogo: "tutti", centrale: false, sede: null };
+let sb = null, session = null, io = null;
+const S = { creme: [], giac: [], ingr: [], cons: [], chk: [], mov: [], tab: "scorte", luogo: "MC", movLuogo: "tutti", centrale: false, sede: null };
 try { sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true } }); } catch (e) {}
 
 // ---------- utilità ----------
@@ -152,6 +157,8 @@ const crema = id => S.creme.find(c => c.id === id) || { nome: "?", unita: "" };
 const unita = (c, q) => { const u = c.unita || ""; return Number(q) === 1 && u.endsWith("e") ? u.slice(0, -1) + "a" : Number(q) === 1 && u.endsWith("i") ? u.slice(0, -1) + "o" : u; };
 function lotti(luogo, id) { return S.giac.filter(g => g.sede === luogo && g.crema_id === id).sort((a, b) => (a.scadenza || "9") < (b.scadenza || "9") ? -1 : 1); }
 function totale(luogo, id) { return lotti(luogo, id).reduce((s, g) => s + Number(g.qta), 0); }
+// quante se ne possono ancora usare (lotti non scaduti)
+function buone(luogo, id) { return lotti(luogo, id).filter(g => !g.scadenza || giorni(g.scadenza) >= 0).reduce((s, g) => s + Math.max(0, Number(g.qta)), 0); }
 function stato(luogo, id) { // la scadenza più vicina tra i lotti con quantità
   const l = lotti(luogo, id).filter(g => Number(g.qta) > 0 && g.scadenza);
   if (!l.length) return null;
@@ -161,7 +168,37 @@ function stato(luogo, id) { // la scadenza più vicina tra i lotti con quantità
 function testoScad(g, data) { return g < 0 ? "scaduta" + (g === -1 ? " ieri" : " da " + -g + " giorni") : g === 0 ? "scade oggi" : g === 1 ? "scade domani" : "scade il " + dataBreve(data); }
 function colScad(g) { return g == null ? "g" : g <= 0 ? "r" : g === 1 ? "o" : ""; }
 function step(name, val, extra = "") { return `<div class="step"><button type="button" data-step="-1">−</button><input type="number" inputmode="decimal" min="0" step="any" name="${name}" value="${val ?? ""}" placeholder="0" ${extra}><button type="button" data-step="1">+</button></div>`; }
-function luoghiMiei() { return S.centrale ? ["MC", ...SEDI] : [S.sede]; }
+
+// ---------- settimane e consumi ----------
+const isoD = d => d.toLocaleDateString("sv-SE", { timeZone: "UTC" });
+function lunedi(iso) { const d = new Date(iso + "T00:00:00Z"); const w = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - w); return isoD(d); }
+function piuGiorni(iso, n) { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return isoD(d); }
+// la settimana del check da fare: di domenica è questa, gli altri giorni quella appena finita
+function settimanaCheck() { const o = oggiISO(), lun = lunedi(o); return new Date(o + "T00:00:00Z").getUTCDay() === 0 ? lun : piuGiorni(lun, -7); }
+function domenicaCheck() { return piuGiorni(settimanaCheck(), 6); }
+function checkFatto(sede, sett) { return S.chk.find(c => c.sede === sede && c.settimana === sett); }
+// media delle ultime 4 settimane con il check fatto: sacchetti usati a settimana
+function media(sede, id) {
+  const sett = S.chk.filter(c => c.sede === sede).map(c => c.settimana).sort().reverse().slice(0, 4);
+  if (!sett.length) return null;
+  const tot = sett.reduce((s, w) => s + Number((S.cons.find(x => x.sede === sede && x.crema_id === id && x.settimana === w) || {}).usate || 0), 0);
+  return { media: tot / sett.length, settimane: sett.length };
+}
+function usateSett(sede, id, w) { const r = S.cons.find(x => x.sede === sede && x.crema_id === id && x.settimana === w); return r ? Number(r.usate) : 0; }
+// quanto portare a un punto vendita: media + margine − quelle buone che ha già
+function proposta(sede, c) {
+  const m = media(sede, c.id); if (!m) return null;
+  return Math.max(0, Math.ceil(m.media * (1 + Number(c.margine_pct || 0) / 100) - buone(sede, c.id)));
+}
+// quanto produrre: quello da portare a tutti i punti + scorta minima del magazzino − quelle buone in magazzino
+function daProdurre(c) {
+  const per = SEDI.map(s => [s, proposta(s, c)]);
+  const dati = per.some(p => p[1] != null);
+  const sedi = per.reduce((s, p) => s + (p[1] || 0), 0);
+  const n = Math.max(0, Math.ceil(sedi + Number(c.scorta_min || 0) - buone("MC", c.id)));
+  return { n, sedi, per: per.filter(p => p[1]), dati };
+}
+function ingredienti(id) { return S.ingr.filter(i => i.crema_id === id).sort((a, b) => a.ordine - b.ordine); }
 
 // ---------- accesso ----------
 function vGate(msg = "") {
@@ -188,20 +225,22 @@ function vNoAccesso(t) {
 
 // ---------- dati ----------
 async function carica() {
-  const da = new Date(Date.now() - 30 * 864e5).toISOString();
-  const [c, g, r] = await Promise.all([
+  const da = piuGiorni(lunedi(oggiISO()), -7 * 8);
+  const [c, g, i, k, h] = await Promise.all([
     sb.from("creme").select("*").order("nome"),
     sb.from("creme_giacenze").select("*"),
-    sb.from("creme_richieste").select("*").or(`stato.eq.aperta,creato.gte.${da}`).order("creato", { ascending: false }).limit(400)
+    sb.from("creme_ingredienti").select("*").order("ordine"),
+    sb.from("creme_consumi").select("*").gte("settimana", da),
+    sb.from("creme_check_settimane").select("*").gte("settimana", da)
   ]);
-  const e = c.error || g.error || r.error; if (e) throw e;
-  S.creme = c.data; S.giac = g.data; S.rich = r.data;
-  try { localStorage.setItem("creme-cache", JSON.stringify({ uid: session.user.id, io, creme: S.creme, giac: S.giac, rich: S.rich })); } catch (_) {}
+  const e = c.error || g.error || i.error || k.error || h.error; if (e) throw e;
+  S.creme = c.data; S.giac = g.data; S.ingr = i.data; S.cons = k.data; S.chk = h.data;
+  try { localStorage.setItem("creme-cache", JSON.stringify({ uid: session.user.id, io, creme: S.creme, giac: S.giac, ingr: S.ingr, cons: S.cons, chk: S.chk })); } catch (_) {}
 }
 async function caricaMov() {
   let q = sb.from("creme_mov").select("*").order("creato", { ascending: false }).limit(300);
   if (S.movLuogo !== "tutti") q = q.eq("sede", S.movLuogo);
-  const { data, error } = await q; if (error) throw error; S.mov = data;
+  const { data, error } = await q; if (error) throw error; S.mov = data; S.mov.caricato = true;
 }
 async function aggiorna() { try { await carica(); if (S.tab === "mov") await caricaMov(); } catch (e) { toast(traduci(e)); } render(); }
 
@@ -211,7 +250,7 @@ async function avvia() {
   if (!session) return vGate();
   try { const { data, error } = await sb.rpc("hub_io"); if (error) throw error; io = data; }
   catch (e) { // offline: ultima situazione nota
-    try { const c = JSON.parse(localStorage.getItem("creme-cache")); if (c && c.uid === session.user.id) { io = c.io; Object.assign(S, { creme: c.creme, giac: c.giac, rich: c.rich }); } } catch (_) {}
+    try { const c = JSON.parse(localStorage.getItem("creme-cache")); if (c && c.uid === session.user.id) { io = c.io; Object.assign(S, { creme: c.creme, giac: c.giac, ingr: c.ingr || [], cons: c.cons || [], chk: c.chk || [] }); } } catch (_) {}
     if (!io) return vNoAccesso("Nessuna connessione. Riprova quando sei online.");
   }
   if (!io || !io.approvato || !(io.apps || []).includes("creme")) return vNoAccesso("Non hai ancora accesso a Creme. Chiedi all'amministratore di attivarla da Le mie app.");
@@ -224,18 +263,24 @@ async function avvia() {
 // ---------- schermate ----------
 const ICONE = {
   scorte: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 9h12l-1 11H7L6 9z"/><path d="M5 6.5h14V9H5zM9 3.5h6v3H9z"/></svg>',
-  rich: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>',
+  prod: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10a5 5 0 0 1 10 0v1H7z"/><path d="M5 11h14l-1.5 9h-11z"/><path d="M12 2.5v2"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="m8.5 12 2.3 2.3L15.5 9.5"/></svg>',
   mov: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
   creme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 7l2.6 1.5M17.2 15.5l2.6 1.5M4.2 17l2.6-1.5M17.2 8.5 19.8 7"/></svg>'
 };
 function render() {
   if (!io) return;
-  const aperte = S.rich.filter(r => r.stato === "aperta").length;
-  const tabs = [["scorte", "Scorte"], ["rich", "Richieste"], ["mov", "Movimenti"], ...(S.centrale ? [["creme", "Creme"]] : [])];
+  const w = settimanaCheck();
+  const mancano = S.centrale ? SEDI.filter(s => !checkFatto(s, w)).length : (checkFatto(S.sede, w) ? 0 : 1);
+  const prod = S.centrale ? S.creme.filter(c => c.attiva && daProdurre(c).n > 0).length : 0;
+  const tabs = S.centrale ? [["scorte", "Scorte"], ["prod", "Da produrre"], ["check", "Check"], ["mov", "Movimenti"], ["creme", "Creme"]]
+    : [["scorte", "Scorte"], ["check", "Check"], ["mov", "Movimenti"]];
+  const badge = { check: mancano, prod };
   $("#tabs").hidden = false;
-  $("#tabs").innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${ICONE[k]}${n}${k === "rich" && aperte ? `<span class="badge">${aperte}</span>` : ""}</button>`).join("");
-  const v = { scorte: vScorte, rich: vRichieste, mov: vMovimenti, creme: vCreme }[S.tab] || vScorte;
+  $("#tabs").innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${ICONE[k]}${n}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ""}</button>`).join("");
+  const v = { scorte: vScorte, prod: vProdurre, check: vCheck, mov: vMovimenti, creme: vCreme }[S.tab] || vScorte;
   $("#app").innerHTML = v();
+  if (S.tab === "prod") calcIngr();
 }
 function testa(titolo, dove, destra = "") {
   return `<p class="where">${esc(dove)}</p><div class="top"><h1>${titolo}</h1>${destra}</div>`;
@@ -261,17 +306,17 @@ function vScorte() {
   // avvisi
   const avvisi = [];
   attive.forEach(c => { const st = stato(L, c.id); if (st && st.g <= 1) avvisi.push([c, st]); });
-  const sotto = L === "MC" ? attive.filter(c => c.attiva && Number(c.scorta_min) > 0 && totale("MC", c.id) < Number(c.scorta_min)) : [];
   if (avvisi.length) h += `<div class="alert"><span class="dot ${avvisi.some(a => a[1].g <= 0) ? "r" : "o"}" style="margin-top:4px"></span><span><b>Da controllare</b>${avvisi.map(([c, st]) => `${esc(c.nome)}: ${num(st.qta)} ${esc(testoScad(st.g, st.data))}`).join("<br>")}</span></div>`;
-  if (sotto.length) h += `<div class="alert"><span class="dot o" style="margin-top:4px"></span><span><b>Da produrre</b>${sotto.map(c => `${esc(c.nome)}: ${num(totale("MC", c.id))} su minimo ${num(c.scorta_min)}`).join("<br>")}</span></div>`;
+  if (L !== "MC" && !checkFatto(L, settimanaCheck())) h += `<div class="alert"><span class="dot o" style="margin-top:4px"></span><span><b>Check di domenica ${dataBreve(domenicaCheck())} da fare</b>Conta i sacchetti rimasti e quelli buttati.</span></div>`;
 
   const puoAgire = S.centrale || L === S.sede;
   if (puoAgire) {
-    h += `<div class="acts">` + (L === "MC"
-      ? `<button class="act" data-act="produci"><i style="background:var(--green)">+</i><b>Produci</b><span>Nuovo lotto</span></button>
-         <button class="act" data-act="consegna"><i style="background:var(--blue)">→</i><b>Consegna</b><span>A un punto vendita</span></button>`
-      : `<button class="act" data-act="contaTutto"><i style="background:#8e8e93">#</i><b>Conta</b><span>Quante ne sono rimaste</span></button>
-         <button class="act" data-act="${S.centrale ? "consegna" : "richiedi"}" data-sede="${L}"><i style="background:var(--blue)">${S.centrale ? "→" : "+"}</i><b>${S.centrale ? "Consegna" : "Richiedi"}</b><span>${S.centrale ? "Porta creme a " + L : "Al magazzino centrale"}</span></button>`) + `</div>`;
+    h += L === "MC"
+      ? `<div class="acts"><button class="act" data-act="produci"><i style="background:var(--green)">+</i><b>Produci</b><span>Nuovo lotto</span></button>
+         <button class="act" data-act="consegna"><i style="background:var(--blue)">→</i><b>Consegna</b><span>Settimanale o extra</span></button></div>`
+      : `<div class="acts"><button class="act" data-act="check" data-sede="${L}"><i style="background:var(--green)">✓</i><b>Check</b><span>Rimaste e buttate</span></button>
+         ${S.centrale ? `<button class="act" data-act="consegna" data-sede="${L}"><i style="background:var(--blue)">→</i><b>Consegna</b><span>Porta creme a ${L}</span></button>`
+                      : `<button class="act" data-act="scartaScegli"><i style="background:var(--red)">×</i><b>Butta</b><span>Scaduta o rovinata</span></button>`}</div>`;
   }
   h += `<h2>${esc(NOME_LUOGO[L])}${L === "MC" ? `<button class="link" data-act="contaTutto">Conta</button>` : ""}</h2><div class="list">` + attive.map(c => {
     const q = totale(L, c.id), st = stato(L, c.id);
@@ -279,34 +324,68 @@ function vScorte() {
     const col = q < 0 ? "r" : q === 0 ? "g" : st ? colScad(st.g) : "";
     return `<button class="row" data-crema="${c.id}"><span class="dot ${col}"></span><span class="t">${esc(c.nome)}${c.attiva ? "" : ` <span class="pill g">non attiva</span>`}<span class="s ${col === "r" ? "red" : col === "o" ? "orange" : ""}">${esc(sub)}</span></span><span class="v q ${q <= 0 ? "muted" : ""}">${num(q)}<small>${esc(unita(c, q))}</small></span><span class="chev">›</span></button>`;
   }).join("") + `</div>`;
-  if (!S.centrale) h += `<p class="foot">A fine giornata usa <b>Conta</b>: scrivi quante creme sono rimaste e l'app registra da sola quante ne avete usate.</p>`;
   return h;
 }
 
-// Richieste
-function vRichieste() {
-  const aperte = S.rich.filter(r => r.stato === "aperta");
-  let h = testa("Richieste", S.centrale ? "Dai punti vendita" : "Punto vendita " + S.sede);
-  if (S.centrale) {
-    if (!aperte.length) h += `<div class="list"><p class="empty">Nessuna richiesta aperta. Quando un punto vendita chiede delle creme, la trovi qui.</p></div>`;
-    SEDI.forEach(s => {
-      const rs = aperte.filter(r => r.sede === s); if (!rs.length) return;
-      h += `<h2>${s}<button class="link" data-act="consegna" data-sede="${s}" data-prep="1">Prepara consegna</button></h2><div class="list">` +
-        rs.map(rigaRich).join("") + `</div>`;
-    });
-  } else {
-    h += `<button class="btn" data-act="richiedi" data-sede="${S.sede}">Richiedi creme</button>`;
-    h += `<h2>Aperte</h2><div class="list">${aperte.length ? aperte.map(rigaRich).join("") : `<p class="empty">Nessuna richiesta aperta.</p>`}</div>`;
-  }
-  const chiuse = S.rich.filter(r => r.stato !== "aperta").slice(0, 60);
-  if (chiuse.length) h += `<h2>Ultimi 30 giorni</h2><div class="list">${chiuse.map(rigaRich).join("")}</div>`;
+// Da produrre
+function vProdurre() {
+  let h = testa("Da produrre", "Laboratorio");
+  const cs = S.creme.filter(c => c.attiva);
+  if (!cs.length) return h + `<div class="list"><p class="empty">Aggiungi prima le creme dalla sezione <b>Creme</b>.</p></div>`;
+  const senzaDati = cs.every(c => !daProdurre(c).dati);
+  if (senzaDati) h += `<div class="alert"><span class="dot o" style="margin-top:4px"></span><span><b>Mancano i consumi</b>Il calcolo parte dai check della domenica dei punti vendita. Finché non ce ne sono, conta solo la scorta minima del magazzino.</span></div>`;
+  h += `<form id="fprod"><div class="list">` + cs.map(c => {
+    const d = daProdurre(c), m = buone("MC", c.id);
+    const sub = [d.per.length ? "per i punti " + num(d.sedi) + " (" + d.per.map(([s, q]) => s + " " + q).join(", ") + ")" : d.dati ? "ai punti non serve" : "nessun consumo",
+      Number(c.scorta_min) ? "minimo " + num(c.scorta_min) : "", "in magazzino " + num(m)].filter(Boolean).join(" · ");
+    return `<div class="fld"><span>${esc(c.nome)}<span class="s" style="display:block;font-size:13px;color:var(--sub)">${esc(sub)}</span></span>${step("p_" + c.id, d.n || "")}</div>`;
+  }).join("") + `</div>
+    <h2>Ingredienti che servono</h2><div class="list" id="ingrtot"></div>
+    <button class="btn" data-act="registraProd" type="button" style="margin-top:18px">Registra la produzione</button></form>
+    <p class="foot">Da produrre = consumo medio delle ultime 4 settimane di ogni punto vendita + margine della crema − sacchetti ancora buoni che hanno, più la scorta minima del magazzino − quelli buoni già in magazzino. Puoi cambiare i numeri: “Registra” crea un lotto per ogni crema.</p>`;
   return h;
 }
-function rigaRich(r) {
-  const c = crema(r.crema_id);
-  const pill = r.stato === "aperta" ? `<span class="pill o">aperta</span>` : r.stato === "evasa" ? `<span class="pill b">consegnata</span>` : `<span class="pill g">annullata</span>`;
-  const t = `<span class="t">${S.centrale ? "" : ""}${esc(c.nome)} · <b class="q">${num(r.qta)}</b> ${esc(unita(c, r.qta))}<span class="s">${S.centrale ? r.sede + " · " : ""}${dataBreve(r.creato)} ${ora(r.creato)} · ${esc(chi(r.chi_email))}${r.nota ? " · " + esc(r.nota) : ""}</span></span>`;
-  return r.stato === "aperta" ? `<button class="row" data-rich="${r.id}">${t}${pill}</button>` : `<div class="row">${t}${pill}</div>`;
+function calcIngr() {
+  const box = $("#ingrtot"); if (!box) return;
+  const tot = {}; let senza = [];
+  S.creme.filter(c => c.attiva).forEach(c => {
+    const inp = document.querySelector(`[name="p_${c.id}"]`); const n = inp ? qn(inp.value) : 0; if (!n) return;
+    const ig = ingredienti(c.id); if (!ig.length) { senza.push(c.nome); return; }
+    ig.forEach(i => { const k = i.nome.trim().toLowerCase() + "|" + i.unita; tot[k] = tot[k] || { nome: i.nome.trim(), unita: i.unita, q: 0 }; tot[k].q += Number(i.qta) * n; });
+  });
+  const conv = (q, u) => u === "g" && q >= 1000 ? [q / 1000, "kg"] : u === "ml" && q >= 1000 ? [q / 1000, "l"] : [q, u];
+  const righe = Object.values(tot).sort((a, b) => a.nome.localeCompare(b.nome));
+  box.innerHTML = (righe.length ? righe.map(r => { const [q, u] = conv(r.q, r.unita); return `<div class="row"><span class="t">${esc(r.nome)}</span><span class="v q">${num(q)} <small style="display:inline">${esc(u)}</small></span></div>`; }).join("") : `<p class="empty">Scrivi quanti sacchetti produrre.</p>`)
+    + (senza.length ? `<p class="empty" style="padding-top:0">Senza ricetta: ${esc(senza.join(", "))}. Aggiungila da Creme.</p>` : "");
+}
+
+// Check
+function vCheck() {
+  const w = settimanaCheck(), dom = domenicaCheck();
+  let h = testa("Check", S.centrale ? "Domenica " + dataBreve(dom) : "Punto vendita " + S.sede);
+  if (S.centrale) {
+    h += `<div class="list">` + SEDI.map(s => { const k = checkFatto(s, w);
+      return `<button class="row" data-sedecons="${s}"><span class="dot ${k ? "" : "o"}"></span><span class="t">${s}<span class="s">${k ? "fatto " + dataBreve(k.giorno) + " · " + ora(k.creato) : "da fare"}</span></span><span class="chev">›</span></button>`; }).join("") + `</div>
+      <p class="foot">Tocca un punto vendita per vedere i consumi o fare il check al posto suo.</p>`;
+    h += `<h2>Consumo medio a settimana, tutti i punti</h2>` + tabConsumi(SEDI);
+  } else {
+    const k = checkFatto(S.sede, w);
+    h += `<div class="alert"><span class="dot ${k ? "" : "o"}" style="margin-top:4px"></span><span><b>${k ? "Check fatto" : "Check da fare"}</b>${k ? "Domenica " + dataBreve(dom) + ": inserito il " + dataBreve(k.giorno) + " alle " + ora(k.creato) + "." : "Domenica " + dataBreve(dom) + ": conta i sacchetti chiusi rimasti e quelli buttati in settimana."}</span></div>
+      <button class="btn" data-act="check" data-sede="${S.sede}">${k ? "Rifai il check" : "Fai il check"}</button>
+      <h2>Consumi di ${S.sede}</h2>` + tabConsumi([S.sede]);
+  }
+  return h;
+}
+function tabConsumi(sedi) {
+  const cs = S.creme.filter(c => c.attiva);
+  if (!cs.length) return `<div class="list"><p class="empty">Nessuna crema.</p></div>`;
+  const settimane = [...new Set(S.chk.filter(c => sedi.includes(c.sede)).map(c => c.settimana))].sort().reverse().slice(0, 4);
+  if (!settimane.length) return `<div class="list"><p class="empty">Ancora nessun check: i consumi compaiono dopo il primo.</p></div>`;
+  return `<div class="list">` + cs.map(c => {
+    const ms = sedi.map(s => media(s, c.id)).filter(Boolean), tot = ms.reduce((s, m) => s + m.media, 0);
+    const storia = settimane.map(w => num(sedi.reduce((s, x) => s + (checkFatto(x, w) ? usateSett(x, c.id, w) : 0), 0)));
+    return `<div class="row"><span class="t">${esc(c.nome)}<span class="s">ultime settimane: ${storia.join(" · ")}</span></span><span class="v q">${ms.length ? num(Math.round(tot * 10) / 10) : "—"}<small>a settimana</small></span></div>`;
+  }).join("") + `</div><p class="foot">Le settimane vanno da lunedì a domenica; le più recenti per prime.</p>`;
 }
 
 // Movimenti
@@ -316,11 +395,11 @@ function vMovimenti() {
   if (!S.mov.length) return h + `<div class="list"><p class="empty">${S.mov.caricato ? "Nessun movimento." : "Caricamento…"}</p></div>`;
   const stornati = new Set(S.mov.filter(m => m.tipo === "storno").map(m => m.rif));
   let giorno = "";
-  S.mov.forEach((m, i) => {
+  S.mov.forEach(m => {
     const g = new Date(m.creato).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
     if (g !== giorno) { h += (giorno ? `</div>` : "") + `<p class="day">${g}</p><div class="list">`; giorno = g; }
     const c = crema(m.crema_id), t = TIPI[m.tipo] || [m.tipo, "#8e8e93", "·"], q = Number(m.qta);
-    h += `<button class="row" data-mov="${m.id}"><span class="mini" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:700;background:${t[1]}">${t[2]}</span>
+    h += `<button class="row" data-mov="${m.id}"><span style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;background:${t[1]}">${t[2]}</span>
       <span class="t">${esc(c.nome)}<span class="s">${esc(t[0])}${S.centrale && S.movLuogo === "tutti" ? " · " + m.sede : ""} · lotto ${esc(m.lotto)} · ${ora(m.creato)} ${esc(chi(m.chi_email))}${m.nota ? " · " + esc(m.nota) : ""}</span></span>
       <span class="v q ${q > 0 ? "plus" : "minus"} ${stornati.has(m.id) ? "muted" : ""}" ${stornati.has(m.id) ? 'style="text-decoration:line-through"' : ""}>${q > 0 ? "+" : "−"}${num(Math.abs(q))}</span></button>`;
   });
@@ -329,9 +408,10 @@ function vMovimenti() {
 
 // Anagrafica creme
 function vCreme() {
-  let h = testa("Creme", "Anagrafica", `<button class="link" data-act="nuovaCrema" style="font-size:30px;line-height:1;margin-bottom:4px" aria-label="Nuova crema">+</button>`);
+  let h = testa("Creme", "Anagrafica e ricette", `<button class="link" data-act="nuovaCrema" style="font-size:30px;line-height:1;margin-bottom:4px" aria-label="Nuova crema">+</button>`);
   if (!S.creme.length) return h + `<div class="list"><p class="empty">Aggiungi la prima crema con il <b>+</b> in alto.</p></div>`;
-  return h + `<div class="list">` + S.creme.map(c => `<button class="row" data-editcrema="${c.id}"><span class="t">${esc(c.nome)}${c.attiva ? "" : ` <span class="pill g">non attiva</span>`}<span class="s">${esc(c.unita)} · dura ${c.giorni_scadenza} giorni${Number(c.scorta_min) ? " · minimo " + num(c.scorta_min) : ""}</span></span><span class="chev">›</span></button>`).join("") + `</div>
+  return h + `<div class="list">` + S.creme.map(c => { const ni = ingredienti(c.id).length;
+    return `<button class="row" data-editcrema="${c.id}"><span class="t">${esc(c.nome)}${c.attiva ? "" : ` <span class="pill g">non attiva</span>`}<span class="s">dura ${c.giorni_scadenza} giorni · margine ${num(c.margine_pct)}%${Number(c.scorta_min) ? " · minimo " + num(c.scorta_min) : ""} · ${ni ? ni + " ingredienti" : "<span class=orange>senza ricetta</span>"}</span></span><span class="chev">›</span></button>`; }).join("") + `</div>
     <p class="foot">Le creme non si cancellano: si disattivano, così lo storico resta.</p>`;
 }
 
@@ -350,11 +430,14 @@ function chiudi() { const ov = $("#ov"); ov.classList.remove("show"); setTimeout
 const head = (t, ok) => `<div class="sh-head"><button type="button" class="link" data-act="chiudi">Annulla</button><b>${esc(t)}</b>${ok ? `<button class="link" data-ok>${esc(ok)}</button>` : `<span style="min-width:70px"></span>`}</div>`;
 const optCreme = sel => S.creme.filter(c => c.attiva).map(c => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
 const qn = v => Number(String(v || "").replace(",", ".")) || 0;
+const sub2 = t => `<span class="s" style="display:block;font-size:13px;color:var(--sub)">${t}</span>`;
 
 function fDettaglio(id) {
   const c = crema(id), L = S.luogo, ls = lotti(L, id), q = totale(L, id), puo = S.centrale || L === S.sede;
+  const m = L !== "MC" ? media(L, id) : null;
   apri(head(c.nome) + `
-    <div class="list"><div class="row"><span class="t">${esc(NOME_LUOGO[L])}</span><span class="v q">${num(q)} <small style="display:inline">${esc(unita(c, q))}</small></span></div></div>
+    <div class="list"><div class="row"><span class="t">${esc(NOME_LUOGO[L])}</span><span class="v q">${num(q)} <small style="display:inline">${esc(unita(c, q))}</small></span></div>
+    ${m ? `<div class="row"><span class="t">Consumo medio</span><span class="s">${num(Math.round(m.media * 10) / 10)} a settimana (${m.settimane} sett.)</span></div>` : ""}</div>
     <h2>Lotti</h2><div class="list">${ls.length ? ls.map(g => { const d = giorni(g.scadenza); return `<div class="row"><span class="dot ${Number(g.qta) <= 0 ? "g" : colScad(d)}"></span><span class="t">Lotto ${esc(g.lotto)}<span class="s">${g.scadenza ? esc(testoScad(d, g.scadenza)) : "senza scadenza"}</span></span><span class="v q">${num(g.qta)}</span></div>`; }).join("") : `<p class="empty">Nessun lotto.</p>`}</div>
     ${puo ? `<h2>Azioni</h2><div class="list">
       ${L === "MC" ? `<button type="button" class="row" data-act="produci" data-c="${id}"><span class="t" style="color:var(--blue)">Produci un nuovo lotto</span></button>` : ""}
@@ -368,7 +451,7 @@ function fProduci(id) {
   apri(head("Produci", "Salva") + `
     <div class="list">
       <label class="fld"><span>Crema</span><select name="crema" required>${id ? "" : `<option value="">Scegli…</option>`}${optCreme(id)}</select></label>
-      <div class="fld"><span>Quantità</span>${step("qta", "", "required")}</div>
+      <div class="fld"><span>Sacchetti</span>${step("qta", id ? daProdurre(crema(id)).n || "" : "", "required")}</div>
       <label class="fld"><span>Prodotta il</span><input type="date" name="data" value="${oggiISO()}" max="${oggiISO()}"></label>
     </div>
     <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Facoltativa"></textarea></div>
@@ -381,45 +464,78 @@ function fProduci(id) {
   });
 }
 
-function fConsegna(sede, prep) {
-  const aperte = sede ? S.rich.filter(r => r.stato === "aperta" && r.sede === sede) : [];
-  const vuole = {}; if (prep) aperte.forEach(r => vuole[r.crema_id] = (vuole[r.crema_id] || 0) + Number(r.qta));
-  const disp = S.creme.filter(c => c.attiva || vuole[c.id]);
+// Consegna: "settimanale" propone le quantità dai consumi, "extra" si scrive a mano (ordini fatti dal gestionale)
+function fConsegna(sede, modo) {
+  modo = modo || "sett";
+  const disp = S.creme.filter(c => c.attiva);
   apri(head("Consegna", "Consegna") + `
-    <div class="list"><label class="fld"><span>A</span><select name="sede" required>${sede ? "" : `<option value="">Scegli il punto vendita…</option>`}${SEDI.map(s => `<option ${s === sede ? "selected" : ""}>${s}</option>`).join("")}</select></label></div>
-    <h2>Creme</h2><div class="list">${disp.map(c => { const m = totale("MC", c.id); return `<div class="fld"><span>${esc(c.nome)}<span class="s" style="display:block;font-size:13px;color:var(--sub)">in magazzino ${num(m)}${vuole[c.id] ? ` · chieste <b>${num(vuole[c.id])}</b>` : ""}</span></span>${step("c_" + c.id, vuole[c.id] || "")}</div>`; }).join("")}</div>
-    <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Facoltativa"></textarea></div>
-    <p class="foot">Escono per primi i lotti che scadono prima. ${prep && aperte.length ? (aperte.length === 1 ? `La richiesta aperta di ${sede} diventa “consegnata”.` : `Le ${aperte.length} richieste aperte di ${sede} diventano “consegnate”.`) : ""}</p>`, async f => {
+    <div class="seg"><button type="button" data-modo="sett" class="${modo === "sett" ? "on" : ""}">Settimanale</button><button type="button" data-modo="extra" class="${modo === "extra" ? "on" : ""}">Extra</button></div>
+    <input type="hidden" name="modo" value="${modo}">
+    <div class="list"><label class="fld"><span>A</span><select name="sede" required><option value="">Scegli il punto vendita…</option>${SEDI.map(s => `<option ${s === sede ? "selected" : ""}>${s}</option>`).join("")}</select></label></div>
+    <h2>Sacchetti</h2><div class="list" id="crighe">${disp.map(c => `<div class="fld"><span>${esc(c.nome)}${sub2(`<span data-info="${c.id}"></span>`)}</span>${step("c_" + c.id, "")}</div>`).join("")}</div>
+    <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="${modo === "extra" ? "Es. ordine extra dal gestionale" : "Facoltativa"}"></textarea></div>
+    <p class="foot" id="cfoot"></p>`, async f => {
     const s = f.get("sede"); if (!s) throw new Error("Scegli il punto vendita.");
     const righe = disp.map(c => ({ crema: c.id, qta: qn(f.get("c_" + c.id)) })).filter(r => r.qta > 0);
     if (!righe.length) throw new Error("Scrivi almeno una quantità.");
-    const rich = S.rich.filter(r => r.stato === "aperta" && r.sede === s && righe.some(x => x.crema === r.crema_id)).map(r => r.id);
-    const { error } = await sb.rpc("creme_consegna", { p_sede: s, p_righe: righe, p_richieste: rich, p_nota: f.get("nota") || null });
+    const extra = f.get("modo") === "extra";
+    const nota = (extra ? "extra" : "settimanale") + (f.get("nota") ? ": " + f.get("nota") : "");
+    const { error } = await sb.rpc("creme_consegna", { p_sede: s, p_righe: righe, p_richieste: [], p_nota: nota });
     if (error) throw error;
-    return `Consegna a ${s} registrata`;
+    return `Consegna ${extra ? "extra " : ""}a ${s} registrata`;
+  });
+  const riempi = () => {
+    const f = $("#fsheet"); if (!f) return;
+    const s = f.sede.value, m = f.modo.value;
+    disp.forEach(c => {
+      const inp = f.querySelector(`[name="c_${c.id}"]`), info = f.querySelector(`[data-info="${c.id}"]`);
+      const p = s ? proposta(s, c) : null, md = s ? media(s, c.id) : null;
+      info.innerHTML = `in magazzino ${num(buone("MC", c.id))}` + (s ? ` · ${s} ne ha ${num(buone(s, c.id))}` : "") + (md ? ` · usa ${num(Math.round(md.media * 10) / 10)}/sett` : "");
+      inp.value = m === "sett" && p ? p : "";
+    });
+    $("#cfoot").textContent = m === "sett"
+      ? (s && SEDI.includes(s) && !S.chk.some(k => k.sede === s) ? `${s} non ha ancora fatto nessun check: scrivi tu le quantità. ` : "Proposta = consumo medio + margine − sacchetti buoni che hanno già. ") + "Escono per primi i lotti che scadono prima."
+      : "Per le creme ordinate in più dal gestionale: scrivi le quantità a mano. Escono per primi i lotti che scadono prima.";
+  };
+  $("#fsheet").sede.onchange = riempi; riempi();
+}
+
+function fCheck(sede) {
+  const cs = S.creme.filter(c => c.attiva || totale(sede, c.id));
+  const dom = domenicaCheck(), fatto = checkFatto(sede, settimanaCheck());
+  apri(head("Check " + sede, "Salva") + `
+    <div class="list"><label class="fld"><span>Domenica</span><input type="date" name="giorno" value="${dom}" max="${piuGiorni(oggiISO(), 1)}"></label></div>
+    ${fatto ? `<p class="foot">Il check di questa settimana è già stato fatto il ${dataBreve(fatto.giorno)} alle ${ora(fatto.creato)}: se lo rifai, vale l'ultimo.</p>` : ""}
+    <h2>Per ogni crema</h2><div class="list">${cs.map(c => `<div class="fld" style="flex-wrap:wrap;row-gap:8px"><span style="flex-basis:100%">${esc(c.nome)}${sub2("secondo l'app " + num(totale(sede, c.id)) + " " + esc(c.unita))}</span>
+      <span style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub)">rimaste ${step("r_" + c.id, "")}</span><span style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-left:auto">buttate ${step("b_" + c.id, "")}</span></div>`).join("")}</div>
+    <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Facoltativa"></textarea></div>
+    <p class="foot"><b>Rimaste</b>: sacchetti chiusi ancora in frigo. <b>Buttate</b>: quelle buttate in settimana. Se una crema è finita scrivi 0. L'app calcola da sola quante ne avete usate.</p>`, async f => {
+    const righe = cs.map(c => ({ crema: c.id, rimaste: f.get("r_" + c.id) === "" ? null : qn(f.get("r_" + c.id)), buttate: qn(f.get("b_" + c.id)) }))
+      .filter(r => r.rimaste != null || r.buttate > 0);
+    if (!righe.length) throw new Error("Scrivi almeno una quantità.");
+    const vuote = cs.length - righe.filter(r => r.rimaste != null).length;
+    if (vuote && !confirm(`${vuote} creme senza “rimaste”: per quelle il consumo non viene calcolato. Salvo lo stesso?`)) throw new Error("Completa le rimaste.");
+    const { error } = await sb.rpc("creme_check_settimanale", { p_sede: sede, p_giorno: f.get("giorno") || dom, p_righe: righe, p_nota: f.get("nota") || null });
+    if (error) throw error;
+    return "Check salvato";
   });
 }
 
-function fRichiedi(sede) {
-  apri(head("Richiedi", "Invia") + `
-    <p class="foot" style="margin:4px 16px 10px">Al magazzino centrale, per ${esc(sede)}.</p>
-    <div class="list">${S.creme.filter(c => c.attiva).map(c => `<div class="fld"><span>${esc(c.nome)}<span class="s" style="display:block;font-size:13px;color:var(--sub)">ne avete ${num(totale(sede, c.id))} ${esc(c.unita)}</span></span>${step("c_" + c.id, "")}</div>`).join("") || `<p class="empty">Nessuna crema disponibile.</p>`}</div>
-    <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Es. serve entro domani"></textarea></div>`, async f => {
-    const righe = S.creme.filter(c => c.attiva).map(c => ({ crema: c.id, qta: qn(f.get("c_" + c.id)) })).filter(r => r.qta > 0);
-    if (!righe.length) throw new Error("Scrivi almeno una quantità.");
-    const { error } = await sb.rpc("creme_richiedi", { p_sede: sede, p_righe: righe, p_nota: f.get("nota") || null });
-    if (error) throw error;
-    return "Richiesta inviata";
-  });
+function fSedeCons(sede) {
+  const w = settimanaCheck(), k = checkFatto(sede, w);
+  apri(head(sede) + `
+    <div class="list"><div class="row"><span class="dot ${k ? "" : "o"}"></span><span class="t">Check di domenica ${dataBreve(domenicaCheck())}<span class="s">${k ? "fatto " + dataBreve(k.giorno) + " alle " + ora(k.creato) : "non ancora fatto"}</span></span></div></div>
+    <div style="margin:14px 0"><button type="button" class="btn grey" data-act="check" data-sede="${sede}">Fai il check per ${sede}</button></div>
+    <h2>Consumo medio a settimana</h2>${tabConsumi([sede])}`, () => {});
 }
 
 function fConta(id) {
   const L = S.luogo, c = crema(id), att = totale(L, id);
   apri(head("Conta " + c.nome, "Salva") + `
     <div class="list"><div class="row"><span class="t">Secondo l'app</span><span class="v q">${num(att)}</span></div>
-    <div class="fld"><span>Contate adesso</span>${step("qta", "", "required autofocus")}</div></div>
+    <div class="fld"><span>Contate adesso</span>${step("qta", "", "required")}</div></div>
     <h2>Nota</h2><div class="list"><textarea name="nota" placeholder="Facoltativa"></textarea></div>
-    <p class="foot">Se ne contate meno, la differenza conta come usata (dai lotti più vecchi). Se ne contate di più, viene aggiunta.</p>`, async f => {
+    <p class="foot">Se ne contate meno, la differenza conta come usata (dai lotti più vecchi). Se ne contate di più, viene aggiunta. Per il consumo settimanale usa il <b>Check</b> della domenica.</p>`, async f => {
     if (f.get("qta") === "") throw new Error("Scrivi quante ce ne sono.");
     const { data, error } = await sb.rpc("creme_conta", { p_sede: L, p_crema: id, p_contate: qn(f.get("qta")), p_nota: f.get("nota") || null });
     if (error) throw error;
@@ -430,14 +546,14 @@ function fConta(id) {
 function fContaTutto() {
   const L = S.luogo, cs = S.creme.filter(c => c.attiva || totale(L, c.id));
   apri(head("Conta " + (L === "MC" ? "magazzino" : L), "Salva") + `
-    <p class="foot" style="margin:4px 16px 10px">Scrivi quante ce ne sono adesso. Lascia vuote quelle che non hai contato.</p>
-    <div class="list">${cs.map(c => `<div class="fld"><span>${esc(c.nome)}<span class="s" style="display:block;font-size:13px;color:var(--sub)">secondo l'app ${num(totale(L, c.id))} ${esc(c.unita)}</span></span>${step("c_" + c.id, "")}</div>`).join("")}</div>`, async f => {
+    <p class="foot" style="margin:4px 16px 10px">Scrivi quanti sacchetti ci sono adesso. Lascia vuote quelle che non hai contato.</p>
+    <div class="list">${cs.map(c => `<div class="fld"><span>${esc(c.nome)}${sub2("secondo l'app " + num(totale(L, c.id)) + " " + esc(c.unita))}</span>${step("c_" + c.id, "")}</div>`).join("")}</div>`, async f => {
     const righe = cs.filter(c => f.get("c_" + c.id) !== "").map(c => [c, qn(f.get("c_" + c.id))]);
     if (!righe.length) throw new Error("Non hai scritto nessuna quantità.");
-    let usate = 0, err = [];
-    for (const [c, q] of righe) { // una alla volta: ognuna è un movimento a sé
-      const { data, error } = await sb.rpc("creme_conta", { p_sede: L, p_crema: c.id, p_contate: q, p_nota: null });
-      if (error) err.push(c.nome + ": " + traduci(error)); else if (Number(data) < 0) usate++;
+    const err = [];
+    for (const [c, q] of righe) {
+      const { error } = await sb.rpc("creme_conta", { p_sede: L, p_crema: c.id, p_contate: q, p_nota: null });
+      if (error) err.push(c.nome + ": " + traduci(error));
     }
     if (err.length) { await aggiorna(); throw new Error(err.join("\n")); }
     return `Conteggio salvato (${righe.length} creme)`;
@@ -449,82 +565,108 @@ function fScarta(id) {
   apri(head("Butta " + c.nome, "Salva") + `
     <div class="list">
       <label class="fld"><span>Lotto</span><select name="lotto"><option value="">I più vecchi</option>${ls.map(g => `<option value="${esc(g.lotto)}">${esc(g.lotto)} (${num(g.qta)})</option>`).join("")}</select></label>
-      <div class="fld"><span>Quantità</span>${step("qta", "", "required")}</div>
+      <div class="fld"><span>Sacchetti</span>${step("qta", "", "required")}</div>
     </div>
-    <h2>Motivo</h2><div class="list"><textarea name="nota" placeholder="Es. scaduta, caduta, non buona"></textarea></div>`, async f => {
+    <h2>Motivo</h2><div class="list"><textarea name="nota" placeholder="Es. scaduta, sacchetto aperto, non buona"></textarea></div>`, async f => {
     const q = qn(f.get("qta")); if (q <= 0) throw new Error("Scrivi la quantità.");
     const { error } = await sb.rpc("creme_scarta", { p_sede: L, p_crema: id, p_qta: q, p_lotto: f.get("lotto") || null, p_nota: f.get("nota") || null });
     if (error) throw error;
     return "Scarto registrato";
   });
 }
-
-function fRich(id) {
-  const r = S.rich.find(x => x.id === id); if (!r) return;
-  const c = crema(r.crema_id);
-  apri(head("Richiesta") + `
-    <div class="list"><div class="row"><span class="t">${esc(c.nome)}<span class="s">${r.sede} · ${dataBreve(r.creato)} ${ora(r.creato)} · ${esc(r.chi_email || "")}</span></span><span class="v q">${num(r.qta)}</span></div>
-    ${r.nota ? `<div class="row"><span class="t s" style="font-size:15px">${esc(r.nota)}</span></div>` : ""}</div>
-    <div style="margin-top:18px">
-    ${S.centrale ? `<button type="button" class="btn" data-act="consegna" data-sede="${r.sede}" data-prep="1">Prepara consegna per ${r.sede}</button>` : ""}
-    <button type="button" class="btn danger" data-act="annullaRich" data-id="${r.id}">Annulla la richiesta</button></div>`, () => {});
+function fScartaScegli() {
+  const L = S.luogo, cs = S.creme.filter(c => totale(L, c.id) > 0);
+  apri(head("Butta") + `<div class="list">${cs.length ? cs.map(c => `<button type="button" class="row" data-act="scarta" data-c="${c.id}"><span class="t">${esc(c.nome)}</span><span class="v q">${num(totale(L, c.id))}</span><span class="chev">›</span></button>`).join("") : `<p class="empty">Non ci sono creme da buttare.</p>`}</div>`, () => {});
 }
 
 function fMov(id) {
   const m = S.mov.find(x => x.id === id); if (!m) return;
   const c = crema(m.crema_id), t = TIPI[m.tipo] || [m.tipo];
   const stornato = S.mov.some(x => x.tipo === "storno" && x.rif === m.id);
-  const coppia = m.rif && (m.tipo === "uscita" || m.tipo === "entrata") ? S.mov.filter(x => x.rif === m.rif && x.id !== m.id) : [];
   apri(head(t[0]) + `
     <div class="list">
       <div class="row"><span class="t">${esc(c.nome)}</span><span class="v q">${Number(m.qta) > 0 ? "+" : "−"}${num(Math.abs(m.qta))}</span></div>
       <div class="row"><span class="t">Dove</span><span class="s">${esc(NOME_LUOGO[m.sede])}</span></div>
       <div class="row"><span class="t">Lotto</span><span class="s">${esc(m.lotto)}${m.scadenza ? " · scade " + dataBreve(m.scadenza) : ""}</span></div>
-      <div class="row"><span class="t">Quando</span><span class="s">${new Date(m.creato).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}</span></div>
+      <div class="row"><span class="t">Quando</span><span class="s">${new Date(m.creato).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}${m.giorno && m.giorno !== oggiISOde(m.creato) ? " · per il " + dataBreve(m.giorno) : ""}</span></div>
       <div class="row"><span class="t">Chi</span><span class="s">${esc(m.chi_email || "")}</span></div>
       ${m.nota ? `<div class="row"><span class="t">Nota</span><span class="s">${esc(m.nota)}</span></div>` : ""}
     </div>
     ${stornato ? `<p class="foot">Questo movimento è stato stornato.</p>` : ""}
     ${S.centrale && m.tipo !== "storno" && !stornato ? `<div style="margin-top:18px"><button type="button" class="btn danger" data-act="storna" data-id="${m.id}">Storna (annulla con un movimento opposto)</button></div>
-      <p class="foot">${m.tipo === "uscita" || m.tipo === "entrata" ? "Viene stornata tutta la consegna: le creme tornano in magazzino e le richieste tornano aperte." : "Il movimento resta nello storico insieme allo storno."}</p>` : ""}`, () => {});
+      <p class="foot">${m.tipo === "uscita" || m.tipo === "entrata" ? "Viene stornata tutta la consegna: le creme tornano in magazzino." : "Il movimento resta nello storico insieme allo storno."}</p>` : ""}`, () => {});
 }
+const oggiISOde = ts => new Date(ts).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 
+function rigaIngr(i, k) {
+  return `<div class="fld ingr" data-ingr="${esc(i.id || "")}" data-k="${k}"><input type="text" name="in_nome" value="${esc(i.nome || "")}" placeholder="Ingrediente" style="flex:1;max-width:none;text-align:left"><input type="number" inputmode="decimal" step="any" min="0" name="in_qta" value="${i.qta ?? ""}" placeholder="0" style="width:64px;text-align:right;color:var(--txt)"><select name="in_unita">${["g", "ml", "pz", "kg", "l"].map(u => `<option ${u === (i.unita || "g") ? "selected" : ""}>${u}</option>`).join("")}</select><button type="button" class="link" data-act="togliIngr" style="color:var(--red);font-size:22px" aria-label="Togli">−</button></div>`;
+}
 function fCrema(id) {
-  const c = id ? S.creme.find(x => x.id === id) : { nome: "", unita: "vaschette", giorni_scadenza: 5, scorta_min: 0, attiva: true, note: "" };
+  const c = id ? S.creme.find(x => x.id === id) : { nome: "", unita: "sacchetti", giorni_scadenza: 5, scorta_min: 0, margine_pct: 20, porzioni: 2, attiva: true, note: "" };
+  const ig = id ? ingredienti(id) : [];
   apri(head(id ? "Modifica" : "Nuova crema", "Salva") + `
     <div class="list">
       <label class="fld"><span>Nome</span><input type="text" name="nome" value="${esc(c.nome)}" placeholder="Es. Crema di limone" required></label>
-      <label class="fld"><span>Unità</span><input type="text" name="unita" value="${esc(c.unita)}" placeholder="vaschette, kg, sac à poche"></label>
+      <label class="fld"><span>Unità</span><input type="text" name="unita" value="${esc(c.unita)}" placeholder="sacchetti"></label>
+      <div class="fld"><span>Porzioni a sacchetto</span>${step("porzioni", c.porzioni)}</div>
       <div class="fld"><span>Dura (giorni)</span>${step("giorni_scadenza", c.giorni_scadenza)}</div>
-      <div class="fld"><span>Scorta minima</span>${step("scorta_min", Number(c.scorta_min) || "")}</div>
+      <div class="fld"><span>Margine %${sub2("in più sul consumo medio")}</span>${step("margine_pct", Number(c.margine_pct))}</div>
+      <div class="fld"><span>Scorta minima${sub2("in magazzino centrale")}</span>${step("scorta_min", Number(c.scorta_min) || "")}</div>
       <label class="fld"><span>Attiva</span><span class="sw"><input type="checkbox" name="attiva" ${c.attiva ? "checked" : ""}><span></span></span></label>
     </div>
-    <h2>Note (ricetta, conservazione…)</h2><div class="list"><textarea name="note" rows="4">${esc(c.note || "")}</textarea></div>
-    <p class="foot">La scorta minima serve per l'avviso “Da produrre” nel magazzino centrale.</p>`, async f => {
-    const nuovo = { nome: String(f.get("nome") || "").trim(), unita: String(f.get("unita") || "").trim() || "vaschette", giorni_scadenza: Math.round(qn(f.get("giorni_scadenza"))),
-      scorta_min: qn(f.get("scorta_min")), attiva: f.get("attiva") === "on", note: String(f.get("note") || "").trim() || null };
+    <h2>Ricetta per 1 sacchetto</h2><div class="list" id="ingrlist">${ig.map((i, k) => rigaIngr(i, k)).join("")}<button type="button" class="row" data-act="addIngr"><span class="t" style="color:var(--blue)">Aggiungi ingrediente</span></button></div>
+    <p class="foot">Le dosi servono per la lista “Da produrre”: l'app moltiplica per i sacchetti da fare.</p>
+    <h2>Note (procedimento, conservazione…)</h2><div class="list"><textarea name="note" rows="4">${esc(c.note || "")}</textarea></div>`, async (f, form) => {
+    const nuovo = { nome: String(f.get("nome") || "").trim(), unita: String(f.get("unita") || "").trim() || "sacchetti", giorni_scadenza: Math.round(qn(f.get("giorni_scadenza"))),
+      scorta_min: qn(f.get("scorta_min")), margine_pct: qn(f.get("margine_pct")), porzioni: qn(f.get("porzioni")) || 2, attiva: f.get("attiva") === "on", note: String(f.get("note") || "").trim() || null };
     if (!nuovo.nome) throw new Error("Scrivi il nome.");
-    if (!id) { const { error } = await sb.from("creme").insert(nuovo); if (error) throw error; return nuovo.nome + " aggiunta"; }
-    // solo i campi cambiati
-    const patch = {}; Object.keys(nuovo).forEach(k => { if (String(nuovo[k] ?? "") !== String(c[k] ?? "")) patch[k] = nuovo[k]; });
-    if (!Object.keys(patch).length) return "";
-    const { error } = await sb.from("creme").update(patch).eq("id", id); if (error) throw error;
-    return "Salvato";
+    const righe = [...form.querySelectorAll(".ingr")].map((r, k) => ({ id: r.dataset.ingr || null, nome: r.querySelector("[name=in_nome]").value.trim(), qta: qn(r.querySelector("[name=in_qta]").value), unita: r.querySelector("[name=in_unita]").value, ordine: k }))
+      .filter(r => r.nome || r.qta);
+    if (righe.some(r => !r.nome || r.qta <= 0)) throw new Error("Ogni ingrediente vuole nome e quantità.");
+    let cid = id;
+    if (!id) { const { data, error } = await sb.from("creme").insert(nuovo).select("id").single(); if (error) throw error; cid = data.id; }
+    else { // solo i campi cambiati
+      const patch = {}; Object.keys(nuovo).forEach(k => { if (String(nuovo[k] ?? "") !== String(c[k] ?? "")) patch[k] = nuovo[k]; });
+      if (Object.keys(patch).length) { const { error } = await sb.from("creme").update(patch).eq("id", id); if (error) throw error; }
+    }
+    // ricetta: nuove righe aggiunte, cambiate aggiornate solo nei campi cambiati, tolte eliminate
+    const vecchi = ingredienti(cid);
+    for (const r of righe) {
+      const v = r.id && vecchi.find(x => x.id === r.id);
+      if (!v) { const { error } = await sb.from("creme_ingredienti").insert({ crema_id: cid, nome: r.nome, qta: r.qta, unita: r.unita, ordine: r.ordine }); if (error) throw error; continue; }
+      const p = {}; ["nome", "qta", "unita", "ordine"].forEach(k => { if (String(r[k]) !== String(v[k])) p[k] = r[k]; });
+      if (Object.keys(p).length) { const { error } = await sb.from("creme_ingredienti").update(p).eq("id", v.id); if (error) throw error; }
+    }
+    const tenuti = new Set(righe.map(r => r.id).filter(Boolean));
+    for (const v of vecchi) if (!tenuti.has(v.id)) { const { error } = await sb.from("creme_ingredienti").delete().eq("id", v.id); if (error) throw error; }
+    return id ? "Salvato" : nuovo.nome + " aggiunta";
   });
 }
 
+async function registraProduzione(btn) {
+  const righe = S.creme.filter(c => c.attiva).map(c => [c, qn((document.querySelector(`[name="p_${c.id}"]`) || {}).value)]).filter(r => r[1] > 0);
+  if (!righe.length) return toast("Scrivi quanti sacchetti hai prodotto.");
+  if (!confirm("Registro la produzione di oggi?\n" + righe.map(([c, n]) => `${c.nome}: ${num(n)}`).join("\n"))) return;
+  btn.disabled = true; const err = [];
+  for (const [c, n] of righe) { const { error } = await sb.rpc("creme_produci", { p_crema: c.id, p_qta: n, p_data: null, p_nota: null }); if (error) err.push(c.nome + ": " + traduci(error)); }
+  await aggiorna();
+  toast(err.length ? err.join(" · ") : `Produzione registrata (${righe.length} creme)`);
+}
+
 // ---------- tocchi ----------
+document.addEventListener("input", ev => { if (ev.target.closest("#fprod")) calcIngr(); });
 document.addEventListener("click", async ev => {
   const t = ev.target;
   const st = t.closest("[data-step]");
-  if (st) { const i = st.parentNode.querySelector("input"); i.value = Math.max(0, qn(i.value) + Number(st.dataset.step)); return; }
+  if (st) { const i = st.parentNode.querySelector("input"); i.value = Math.max(0, qn(i.value) + Number(st.dataset.step)); if (i.closest("#fprod")) calcIngr(); return; }
   if (t === $("#ov")) return chiudi();
   let el;
-  if ((el = t.closest("[data-tab]"))) { S.tab = el.dataset.tab; window.scrollTo(0, 0); render(); if (S.tab === "mov") { await caricaMov().catch(e => toast(traduci(e))); S.mov.caricato = true; render(); } return; }
+  if ((el = t.closest("[data-modo]"))) { const f = $("#fsheet"); f.modo.value = el.dataset.modo; f.querySelectorAll("[data-modo]").forEach(b => b.classList.toggle("on", b === el)); f.sede.onchange(); f.nota.placeholder = el.dataset.modo === "extra" ? "Es. ordine extra dal gestionale" : "Facoltativa"; return; }
+  if ((el = t.closest("[data-tab]"))) { S.tab = el.dataset.tab; window.scrollTo(0, 0); render(); if (S.tab === "mov") { await caricaMov().catch(e => toast(traduci(e))); render(); } return; }
   if ((el = t.closest("[data-luogo]"))) { S.luogo = el.dataset.luogo; return render(); }
-  if ((el = t.closest("[data-movluogo]"))) { S.movLuogo = el.dataset.movluogo; S.mov = []; render(); await caricaMov().catch(e => toast(traduci(e))); S.mov.caricato = true; return render(); }
+  if ((el = t.closest("[data-movluogo]"))) { S.movLuogo = el.dataset.movluogo; S.mov = []; render(); await caricaMov().catch(e => toast(traduci(e))); return render(); }
   if ((el = t.closest("[data-crema]"))) return fDettaglio(el.dataset.crema);
-  if ((el = t.closest("[data-rich]"))) return fRich(el.dataset.rich);
+  if ((el = t.closest("[data-sedecons]"))) return fSedeCons(el.dataset.sedecons);
   if ((el = t.closest("[data-mov]"))) return fMov(el.dataset.mov);
   if ((el = t.closest("[data-editcrema]"))) return fCrema(el.dataset.editcrema);
   if (!(el = t.closest("[data-act]"))) return;
@@ -532,18 +674,22 @@ document.addEventListener("click", async ev => {
   const poi = fn => { if (aperto) { chiudi(); setTimeout(fn, 260); } else fn(); };
   if (a === "chiudi") chiudi();
   else if (a === "produci") poi(() => fProduci(el.dataset.c));
-  else if (a === "consegna") poi(() => fConsegna(el.dataset.sede, !!el.dataset.prep));
-  else if (a === "richiedi") poi(() => fRichiedi(el.dataset.sede || S.sede));
+  else if (a === "consegna") poi(() => fConsegna(el.dataset.sede));
+  else if (a === "check") poi(() => fCheck(el.dataset.sede || S.sede));
   else if (a === "conta") poi(() => fConta(el.dataset.c));
   else if (a === "contaTutto") poi(() => fContaTutto());
   else if (a === "scarta") poi(() => fScarta(el.dataset.c));
+  else if (a === "scartaScegli") fScartaScegli();
   else if (a === "nuovaCrema") fCrema(null);
-  else if (a === "annullaRich" || a === "storna") {
-    if (!confirm(a === "storna" ? "Stornare questo movimento?" : "Annullare la richiesta?")) return;
+  else if (a === "registraProd") registraProduzione(el);
+  else if (a === "addIngr") { el.insertAdjacentHTML("beforebegin", rigaIngr({}, Date.now())); el.previousElementSibling.querySelector("input").focus(); }
+  else if (a === "togliIngr") el.closest(".ingr").remove();
+  else if (a === "storna") {
+    if (!confirm("Stornare questo movimento?")) return;
     el.disabled = true;
-    const { error } = a === "storna" ? await sb.rpc("creme_storna", { p_mov: el.dataset.id, p_nota: null }) : await sb.rpc("creme_annulla_richiesta", { p_id: el.dataset.id });
+    const { error } = await sb.rpc("creme_storna", { p_mov: el.dataset.id, p_nota: null });
     if (error) { el.disabled = false; return toast(traduci(error)); }
-    chiudi(); toast(a === "storna" ? "Stornato" : "Richiesta annullata"); await aggiorna();
+    chiudi(); toast("Stornato"); await aggiorna();
   }
   else if (a === "esci") { await sb.auth.signOut({ scope: "local" }).catch(() => {}); location.href = "/"; }
 });
